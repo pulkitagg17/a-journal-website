@@ -74,6 +74,24 @@
     n.style.cssText += ';visibility:inherit;left:0;top:0;bottom:auto;font-size:' + g.h + 'px;transform-origin:0 0;transform:scale(' + w / cw + ',' + h / ch + ')'; return n;
   };
   let books12 = [], reach = [];
+  // The ring itself is drawn by ring.js: solid books in real light. Where that cannot run, the flat covers above stand in.
+  // solid: null while it is being prepared, false when it cannot be used, otherwise the ring.
+  let solid = null, begun = false, glass = null, patience = 0, seenOnce = false;
+  const solidify = async () => {
+    if (begun) return; begun = true;
+    try {
+      glass = document.createElement('canvas'); glass.className = 'glass'; glass.setAttribute('aria-hidden', 'true'); scene.appendChild(glass);
+      const [{ makeRing }, data] = await Promise.all([import('./ring.js'), fetch('books/books.json').then((r) => r.json()), document.fonts.load('40px "Libertinus Mono"')]);
+      const it = await makeRing({ canvas: glass, small: g.small, others, data, background: '#e8e1d1', font: getComputedStyle(el).fontFamily,
+        months: VOLUMES.map((v, i) => ({ src: 'covers/' + String(i + 1).padStart(2, '0') + '.jpg', ratio: v.photo[0] / v.photo[1], thick: v.thick, tall: v.tall, cloth: v.cloth, tone: v.tone, name: v.month, roman: ROMAN[i], numeral: v.numeral })) });
+      if (solid === false) return;
+      glass.addEventListener('webglcontextlost', () => flat()); solid = it; if (fins.length) fit(); it.warm();
+    } catch { flat(); }
+  };
+  // The quiet moment on the home page is the time to prepare, unless the reader is saving data.
+  addEventListener('load', () => setTimeout(() => { if (navigator.connection?.saveData || pos > .02) return; solidify().then(() => { if (!fins.length) build(); }); }, 900));
+  const flat = () => { solid = false; if (glass) glass.remove(); glass = null; if (fins.length) { fins.forEach((q) => q.n.remove()); fins = []; build(); if (closed > 0) shut(closed); if (closed === 1) wheel(wanted); } };
+  const fit = () => { solid.resize({ W: g.W, V: g.V, R: w3.R, tilt: w3.tilt, y: w3.y, h: w3.h, P: w3.R / .55, line: w3.line }); fanned = -1; };
   const build = () => {
     if (!fins.length) {
       count = g.small ? 60 : 96;
@@ -88,9 +106,9 @@
     quote.style.top = w3.y + (low - h * 1.1 + high + h * .33) / 2 - 16 + 'px'; fanned = -1;
     // The order in which the arriving page meets the books, left to right. The last one collected lies on top of the pile.
     const line = turn.map((b, i) => i).sort((a, b) => g.left[a] - g.left[b]);
-    fins.forEach((q, i) => { q.month = i % every ? -1 : line[11 - i / every]; q.free = i - Math.ceil(i / every); if (q.month >= 0) { q.c = -2 - q.month; q.n.style.backgroundImage = 'none'; q.n.replaceChildren(skin(q.month, h * 260 / 364, h)); } });
+    w3.line = line; if (solid === false) fins.forEach((q, i) => { q.month = i % every ? -1 : line[11 - i / every]; q.free = i - Math.ceil(i / every); if (q.month >= 0) { q.c = -2 - q.month; q.n.style.backgroundImage = 'none'; q.n.replaceChildren(skin(q.month, h * 260 / 364, h)); } });
     reach = line.map((i) => g.left[i]);
-    pile.style.perspective = P + 'px'; pile.style.perspectiveOrigin = '50% ' + w3.y + 'px'; bag.style.top = w3.y + 'px'; w3.w = h * 260 / 364; w3.h = h;
+    pile.style.perspective = P + 'px'; pile.style.perspectiveOrigin = '50% ' + w3.y + 'px'; bag.style.top = w3.y + 'px'; w3.w = h * 260 / 364; w3.h = h; if (solid) fit();
     bag.replaceChildren(); books12 = line.map((i, k) => {
       const b = turn[i], w = b.w * g.h, t = b.t * g.h, tall = b.h * g.h, n = document.createElement('span'), face = skin(i, w, tall), side = b.spine.cloneNode(true);
       n.style.cssText = 'position:absolute;left:0;top:0;width:0;height:0;transform-style:preserve-3d;visibility:hidden';
@@ -101,8 +119,14 @@
     });
   };
   const wrap = (a) => a - 360 * Math.round(a / 360);
-  const wheel = (f) => {
+  const wheel = (f, dt = 0) => {
     wanted = f; if (!fins.length) build();
+    if (solid !== false) {   // the pile gives way to the same twelve books, now solid, in the same place
+      ring.style.visibility = 'hidden'; pile.style.visibility = f > .05 || calm.matches ? 'hidden' : 'inherit'; quote.style.opacity = part(f, .75, 1);
+      if (!solid) return;
+      glass.style.visibility = f > 0 ? 'visible' : 'hidden'; glass.style.opacity = calm.matches ? 1 : part(f, 0, .05); fanned = f;
+      if (f > 0) { solid.frame({ f, spin, dt, over: held, calm: calm.matches }); pulse(dt); } return;
+    }
     const wide = w3.R * mix(.16, 1, ease(f)), big = mix(1.75, 1, ease(f)), open = mix(.035, 1, ease(f)), whole = f > .999, moved = fanned !== f, turnBy = wrap(spin) * ease(f); fanned = f;
     ring.style.transform = 'translateY(' + ((1 - ease(f)) * (g.V * .54 - w3.y)).toFixed(1) + 'px) rotateX(' + -w3.tilt + 'deg) rotateY(' + turnBy.toFixed(3) + 'deg)';
     fins.forEach((q, i) => {
@@ -114,9 +138,18 @@
     quote.style.opacity = part(f, .75, 1); ring.style.visibility = f > 0 ? 'visible' : 'hidden'; pile.style.visibility = f > 0 ? 'hidden' : 'inherit';
   };
   const lift = (i) => {
-    if (i === held) return; if (held >= 0) fins[held].n.style.translate = 'none'; held = i;
+    if (i === held) return; if (solid !== false) { held = i; return; } if (held >= 0) fins[held].n.style.translate = 'none'; held = i;
     if (i >= 0) { fins[i].n.style.translate = '0 -14%'; if (fins[i].month >= 0) { peek.style.backgroundImage = 'none'; peek.replaceChildren(skin(fins[i].month, peek.offsetWidth, peek.offsetHeight)); } else { peek.replaceChildren(); paint(peek, fins[i].c); } }
     peek.style.opacity = i >= 0 ? 1 : 0; peek.style.scale = i >= 0 ? 1 : .96;
+  };
+  // If this machine cannot keep up, the picture gets a little coarser, never the motion.
+  let slow = 0, beats = 0, before = 0, content = false;
+  const pulse = (dt) => {
+    if (content || !dt || dt > .09) return; slow += dt; if (++beats < 50) return; const each = slow / beats; slow = beats = 0;
+    if (each < .0215) return;
+    if (before && each > before * .93) { solid.quality = Math.min(1, solid.quality / .84); solid.detail(true); content = true; }   // coarser was no faster: the screen itself is slow
+    else if (solid.quality > .5) { before = each; solid.quality *= .84; solid.detail(solid.quality > .75); } else { content = true; return; }
+    fit();
   };
   // The shelf is collected from left to right, in jerks: each book jumps off, turns, and lands on the travelling pile.
   // Nothing else moves. The title and the shelf line fade away on the same still background.
@@ -140,7 +173,7 @@
         + ' translate3d(' + (b.t / 2 * (1 - e)).toFixed(2) + 'px,0,' + (-b.w / 2 * (1 - e)).toFixed(2) + 'px) rotateX(' + (-w3.tilt * e).toFixed(3) + 'deg) rotateY(' + mix(90, b.own, e).toFixed(3) + 'deg) translateX(' + (w3.R * .16 * e).toFixed(2) + 'px)'
         + ' scale3d(' + mix(1, big * w3.w / b.w, e).toFixed(4) + ',' + mix(1, big * w3.h / b.tall, e).toFixed(4) + ',' + mix(1, .12, e).toFixed(3) + ')';
     });
-    if (c < 1 && fins.length) { ring.style.visibility = 'hidden'; pile.style.visibility = 'inherit'; }
+    if (c < 1 && fins.length) { ring.style.visibility = 'hidden'; pile.style.visibility = 'inherit'; if (glass) glass.style.visibility = 'hidden'; }
     tab();
   };
   const draw = (p) => {
@@ -594,7 +627,7 @@
   };
   // Drag (or swipe sideways) to spin the wheel. Point at a cover, or tap it, to see it up front.
   let grab = null, over = -1;
-  const finAt = (e) => { const n = e.target.closest && e.target.closest('[data-fin]'); return n ? +n.dataset.fin : -1; };
+  const finAt = (e) => { if (solid) { const r = back.getBoundingClientRect(), k = r.width / back.clientWidth || 1; return solid.pick((e.clientX - r.left) / k, (e.clientY - r.top) / k, over); } const n = e.target.closest && e.target.closest('[data-fin]'); return n ? +n.dataset.fin : -1; };
   back.addEventListener('pointerdown', (e) => { if (fanned < 1) return; grab = { x: e.clientX, moved: 0, t: performance.now() }; });
   back.addEventListener('pointermove', (e) => {
     if (grab) {
@@ -643,15 +676,22 @@
       if (pos > REST && was < 6) pos = Math.min(pos, Math.max(was, REST) + dt * .00085); if (pos < was && was > REST) pos = Math.max(pos, was - dt * .0024);
       if (was <= REST && pos > REST && turn.some((b) => b.o > .01)) pos = REST;   // an open book closes first
     }
+    if (solid !== false && !(solid && solid.ready()) && pos > 4.85) {   // the collected pile waits for the last covers to arrive, though not for ever
+      pos = 4.85; patience += dt; if (patience > 9000) flat();
+    }
     const p = clamp(pos / 2), c = pos > 4.798 ? 1 : part(pos, 2.6, 4.8), f = pos > 5.997 ? 1 : part(pos, 4.9, 6);
     if (bound >= 0 && !trip && pos === goal) bound = -1;   // arrived: the bookmark follows the scroll again
     if (p !== shown) draw(p);
     if (c !== closed) shut(c);
     if (pos > 1.2 && !fins.length) build();
+    if (pos > .4) solidify();
+    if (solid && fins.length && !seenOnce) {   // everything is loaded, and drawn once unseen, before it is needed
+      if (!solid.ready()) solid.prepare(spin, trip ? 1 : 2); else { seenOnce = true; if (f <= 0) solid.frame({ f: 1, spin, dt: 0, over: -1, calm: calm.matches }); }
+    }
     if (c > 0) {
       const calmly = calm.matches || over >= 0 || (grab && grab.on) ? 0 : 7, s = Math.min(.05, dt / 1000);   // 7 degrees a second; it waits while you look
       if (f < 1) { over = -1; pace = 0; } else if (!(grab && grab.on)) { pace += (calmly - pace) * (1 - Math.exp(-s * (over >= 0 ? 9 : 2))); spin += pace * s; }
-      lift(over); if (c === 1 && (f < 1 ? f !== fanned : true)) wheel(calm.matches ? 1 : f);
+      lift(over); if (c === 1 && (f < 1 ? f !== fanned : true)) wheel(calm.matches ? 1 : f, dt / 1000);
     }
     if (shown < .97 || pos >= REST) { front = -1; next = null; } else if (next && now >= next.t && shown > .985) { front = next.i; next = null; }
     let busy = false; const s = Math.min(.033, dt / 1000);
