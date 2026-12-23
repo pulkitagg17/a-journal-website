@@ -225,12 +225,12 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
 
   const self = ring = {
     gl, scene, camera, group, slots, count, uniforms, layout: null, quality: 1,
-    // L: W and V are the stage, y the height of the ring's centre, P the distance of the eye. One unit is one CSS pixel, as in the page.
+    // L: pile is the size and tilt of the closed ring, R, h and tilt those of the open one. W and V are the stage, y the height of the ring's centre, P the distance of the eye. One unit is one CSS pixel, as in the page.
     resize(l) {
       self.layout = L = l; line = l.line; const most = small ? 2.4e6 : 5.2e6, px = Math.min(devicePixelRatio || 1, 2, Math.sqrt(most / (l.W * l.V))) * self.quality;
       gl.setPixelRatio(px); gl.setSize(l.W, l.V, false);
       camera.fov = 2 * Math.atan(l.V / 2 / l.P) / RAD; camera.aspect = l.W / l.V; camera.near = l.P * .12; camera.far = l.P * 3; camera.position.set(0, 0, l.P); camera.setViewOffset(l.W, l.V, 0, l.V / 2 - l.y, l.W, l.V);
-      const R = l.R; key.position.set(-R * 1.5, R * 2.3, R * 1.7); rim.position.set(R * 1.6, R * 1.3, -R * 2.2); const c = key.shadow.camera, e = R * 1.45; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: R * .6, far: R * 6 }); c.updateProjectionMatrix(); key.shadow.normalBias = l.h * .012;
+      const R = l.pile.R; key.position.set(-R * 1.5, R * 2.3, R * 1.7); rim.position.set(R * 1.6, R * 1.3, -R * 2.2); const c = key.shadow.camera, e = R * 1.45; Object.assign(c, { left: -e, right: e, top: e, bottom: -e, near: R * .6, far: R * 6 }); c.updateProjectionMatrix(); key.shadow.normalBias = l.h * .012;
       uniforms.far.value.set(l.P * 1.02, l.P + R * 1.25, l.h * .022);
     },
     // True once every book that will be seen first has its picture.
@@ -241,9 +241,9 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
     // f: how far the ring has opened, spin: degrees turned, over: the book being looked at.
     // gather: while the shelf is being collected, where each book stood (from), how far it has come (u), and where the pile is (x, y).
     frame({ f, spin, dt, over, calm, gather }) {
-      const e = ease(f), open = mix(.035, 1, e), wide = L.R * mix(.16, 1, e), big = mix(1.5, 1, e), turn = turnOf(spin) * e, s = Math.min(.033, dt), H = L.h * big;
+      const e = ease(f), open = mix(.035, 1, e), wide = mix(L.pile.R * .16, L.R, e), tall0 = mix(L.pile.h, L.h, e), big = mix(1.5, 1, e), turn = turnOf(spin) * e, s = Math.min(.033, dt), H = tall0 * big;
       if (!calm) clock += s; const speed = s > 0 ? clamp((spin - was) / Math.max(dt, .001), -400, 400) : 0; was = spin; whirl += (speed - whirl) * (1 - Math.exp(-s * 5)); const drag = whirl - air; air += (whirl - air) * (1 - Math.exp(-s * 2.2));
-      group.position.y = -(1 - e) * (L.V * .54 - L.y); group.rotation.x = L.tilt * RAD; group.updateMatrixWorld(); eye.set(0, 0, L.P); group.worldToLocal(eye); hand(2);
+      group.position.y = -(1 - e) * (L.V * .54 - L.y); group.rotation.x = mix(L.pile.tilt, L.tilt, e) * RAD; group.updateMatrixWorld(); eye.set(0, 0, L.P); group.worldToLocal(eye); hand(2);
       // A held book rises on a damped spring; its neighbours read the same spring, so they part and close with it.
       slots.forEach((q) => { const want = q.i === over && f >= 1 ? 1 : 0; if (calm) { q.lift = want; q.liftV = 0; } else { q.liftV += (52 * (want - q.lift) - 13.5 * q.liftV) * s; q.lift += q.liftV * s; if (!want && Math.abs(q.lift) < .0004 && Math.abs(q.liftV) < .002) q.lift = q.liftV = 0; } });
       // Closed, the books are packed face to face, each taking the room its own thickness needs. Opening the ring
@@ -286,7 +286,7 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
         q.m.toArray(where.array, q.i * 16); q.w = w; q.t = t;
         dim.setXYZ(q.i, w, 1, t); pics.setXYZW(q.i, a.layer, b ? b.layer : a.layer, k, month ? line[11 - q.month] : -1); const c1 = a.cloth, c2 = b ? b.cloth : c1; cloth.setXYZW(q.i, mix(c1.r, c2.r, k), mix(c1.g, c2.g, k), mix(c1.b, c2.b, k), q.seed); mood.setXYZ(q.i, q.lift, q.flip ? -1 : 1, 0);
         // Its shade on the air below, thrown a little to the right by the lamp on the left.
-        const floor = -L.h * mix(1, .82, e), high = pos.y - size / 2 - floor, blur = L.h * .05 + Math.max(0, high) * .34; sizeA.setXYZW(q.i, w * size / 2, t * size / 2 + L.h * .012, blur, .62 * landed * grown * mix(.5, 1, e * e) * (1 + .35 * q.lift) / (1 + Math.max(0, high) / L.h * 1.3));
+        const floor = -tall0 * mix(1, .82, e), high = pos.y - size / 2 - floor, blur = tall0 * .05 + Math.max(0, high) * .34; sizeA.setXYZW(q.i, w * size / 2, t * size / 2 + tall0 * .012, blur, .62 * landed * grown * mix(.5, 1, e * e) * (1 + .35 * q.lift) / (1 + Math.max(0, high) / tall0 * 1.3));
         pos.x += high * .16; pos.z -= high * .1; pos.y = floor; eu.set(0, eu.y, 0); un.compose(pos, quat.setFromEuler(eu), sc.set(1, 1, 1)); pools.setMatrixAt(q.i, un);
       });
       [dim, pics, cloth, mood, where, sizeA, pools.instanceMatrix].forEach((x) => { x.needsUpdate = true; }); gl.render(scene, camera);

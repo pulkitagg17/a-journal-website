@@ -18,14 +18,17 @@
     { month: 'December', thick: 0.195, tall: 0.99, lean: 0, photo: [380, 555], tone: '#f0d792', cloth: '#242d53', numeral: [59, 48.8, 12.9] },
   ];
   const MONTHS = VOLUMES.map((v) => v.month), CLOTH = VOLUMES.map((v) => v.cloth);
+  // The colour of the page while each book is open: the dye of its cover on the same parchment, all equally light so the ink stays easy to read.
+  const ROOM = ['#bbc3d1', '#e6b6a3', '#bcc7ae', '#c3bfd6', '#c7c4a4', '#c4bfd3', '#e5b7a4', '#b9c8b2', '#dfbaa0', '#d5bcb9', '#d7bda7', '#bec2d1'];
   const ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII'];
   const standing = (v, i) => {
     const { thick: t, tall: h, lean: l } = v, wide = (h * v.photo[0] / v.photo[1]).toFixed(4), slack = (h * Math.sin(Math.abs(l) * Math.PI / 180)).toFixed(3);
-    const src = 'covers/' + String(i + 1).padStart(2, '0') + '.jpg', [x, y, size] = v.numeral, dark = '<span class="dark" data-dim aria-hidden="true"></span>';
+    // Each face is a picture of the solid book from the end ring, taken under the same lamp, so its shade never changes on the way there.
+    const face = (kind) => { const src = 'lit/' + kind + '-' + String(i + 1).padStart(2, '0') + '.webp'; return `<img src="${src}" alt="" decoding="async"><span class="dark" data-dim aria-hidden="true" style="-webkit-mask-image:url(${src});mask-image:url(${src})"></span>`; };
     return `<span class="spot" data-spot style="${l ? 'margin-' + (l < 0 ? 'left' : 'right') + ':' + slack + 'em;' : ''}width:${t}em;height:${h}em"><span class="shade" data-shade aria-hidden="true"></span>`
       + `<span class="book" data-book data-thick="${t}" data-tall="${h}" data-wide="${wide}" data-lean="${l}"><a href="#shelf" aria-label="${v.month}" style="width:${t}em;height:${h}em;transform:rotate(${l}deg);transform-origin:${l < 0 ? '0' : '100%'} 100%">`
-      + `<span class="spine" data-spine style="width:${t}em;height:${h}em"><img src="${src}" alt=""><span class="label" aria-hidden="true" style="background:${v.cloth};border-color:${v.tone}"><span style="color:${v.tone};font-size:${(t * .38).toFixed(3)}em">${v.month}</span></span><span class="gloss" aria-hidden="true"></span>${dark}</span>`
-      + `<span class="cover" data-cover aria-hidden="true" style="left:${t}em;width:${wide}em;height:${h}em"><img src="${src}" alt=""><span class="numeral" style="left:${x}%;top:${y}%;color:${v.tone};font-size:${(size * .0086 * wide).toFixed(4)}em">${ROMAN[i]}</span><span class="gloss"></span>${dark}</span></a></span></span>`;
+      + `<span class="spine" data-spine style="width:${t}em;height:${h}em">${face('spine')}</span>`
+      + `<span class="cover" data-cover aria-hidden="true" style="left:${t}em;width:${wide}em;height:${h}em">${face('cover')}</span></a></span></span>`;
   };
   document.getElementById('shelf').innerHTML = [0, 6].map((n) => '<div class="row"><span class="line" data-line aria-hidden="true"></span>' + VOLUMES.slice(n, n + 6).map((v, i) => standing(v, n + i)).join('') + '</div>').join('');
 
@@ -91,19 +94,23 @@
   // The quiet moment on the home page is the time to prepare, unless the reader is saving data.
   addEventListener('load', () => setTimeout(() => { if (navigator.connection?.saveData || pos > .02) return; solidify().then(() => { if (!fins.length) build(); }); }, 900));
   const flat = () => { solid = false; if (glass) glass.remove(); glass = null; if (fins.length) { fins.forEach((q) => q.n.remove()); fins = []; build(); if (closed > 0) shut(closed); if (closed === 1) wheel(wanted); } };
-  const fit = () => { solid.resize({ W: g.W, V: g.V, R: w3.R, tilt: w3.tilt, y: w3.y, h: w3.h, P: w3.R / .55, line: w3.line }); fanned = -1; };
+  const fit = () => { solid.resize({ W: g.W, V: g.V, R: w3.R, tilt: w3.tilt, y: w3.y, h: w3.h, P: w3.P, pile: w3.pile, line: w3.line }); fanned = -1; };
   const build = () => {
     if (!fins.length) {
       count = g.small ? 60 : 96;
       for (let i = 0; i < count; i++) { const n = document.createElement('span'); n.dataset.fin = i; n.className = 'fin'; ring.appendChild(n); fins.push({ n, c: -1, m: 0 }); }
     }
     const every = count / 12;
-    const W = g.W, V = g.V, tilt = g.small ? 27 : 19, R = g.small ? Math.min(W * .6, V * .32) : Math.min(W * .33, (V - 110) / 1.42), h = R * .31;
-    const sin = Math.sin(tilt * Math.PI / 180), P = R / .55, low = R * sin * 2.2, high = -R * sin * .645;
-    w3 = { R, tilt, y: (g.small ? 60 : 84) + (V - (g.small ? 60 : 84)) / 2 - (low + h * 1.1 + high - h * .33) / 2 };
+    const W = g.W, V = g.V, RAD = Math.PI / 180;
+    // The pile the books are collected into. On a wide screen it opens at the same size. On a phone the ring has to fit between
+    // the edges of the screen, so it is drawn smaller than the pile promises and tips towards the reader, a rounder and taller ring.
+    const R0 = g.small ? Math.min(W * .6, V * .32) : Math.min(W * .33, (V - 110) / 1.42), tilt0 = g.small ? 27 : 19, h0 = R0 * .31, P = R0 / .55;
+    const tilt = g.small ? 48 : tilt0, R = g.small ? Math.min(W * .385, (V - 130) / 2.2) : R0, h = g.small ? R * .37 : h0;
+    const sin = Math.sin(tilt * RAD), near = R / P * Math.cos(tilt * RAD), low = R * sin * (g.small ? 1 / (1 - near) : 2.2), high = -R * sin * (g.small ? 1 / (1 + near) : .645);
+    w3 = { R, tilt, P, pile: { R: R0, tilt: tilt0, h: h0, w: h0 * 260 / 364 }, y: (g.small ? 60 : 84) + (V - (g.small ? 60 : 84)) / 2 - (low + h * 1.1 + high - h * .33) / 2 };
     scene.style.perspective = P + 'px'; scene.style.perspectiveOrigin = '50% ' + w3.y + 'px'; ring.style.top = w3.y + 'px';
     fins.forEach((f) => { f.n.style.width = h * 260 / 364 + 'px'; f.n.style.height = h + 'px'; f.n.style.left = -h * 130 / 364 + 'px'; f.n.style.top = -h / 2 + 'px'; });
-    quote.style.top = w3.y + (low - h * 1.1 + high + h * .33) / 2 - 16 + 'px'; fanned = -1;
+    quote.style.top = w3.y + (low - h * 1.1 + high + h * .33) / 2 - (g.small ? 24 : 16) + 'px'; fanned = -1;
     // The order in which the arriving page meets the books, left to right. The last one collected lies on top of the pile.
     const line = turn.map((b, i) => i).sort((a, b) => g.left[a] - g.left[b]);
     w3.line = line; if (solid === false) fins.forEach((q, i) => { q.month = i % every ? -1 : line[11 - i / every]; q.free = i - Math.ceil(i / every); if (q.month >= 0) { q.c = -2 - q.month; q.n.style.backgroundImage = 'none'; q.n.replaceChildren(skin(q.month, h * 260 / 364, h)); } });
@@ -127,8 +134,8 @@
       glass.style.visibility = calm.matches && f <= 0 ? 'hidden' : 'visible'; glass.style.opacity = 1; fanned = f;
       if (f > 0 || !calm.matches) { solid.frame({ f, spin, dt, over: held, calm: calm.matches }); pulse(dt); } return;
     }
-    const wide = w3.R * mix(.16, 1, ease(f)), big = mix(1.75, 1, ease(f)), open = mix(.035, 1, ease(f)), whole = f > .999, moved = fanned !== f, turnBy = wrap(spin) * ease(f); fanned = f;
-    ring.style.transform = 'translateY(' + ((1 - ease(f)) * (g.V * .54 - w3.y)).toFixed(1) + 'px) rotateX(' + -w3.tilt + 'deg) rotateY(' + turnBy.toFixed(3) + 'deg)';
+    const wide = mix(w3.pile.R * .16, w3.R, ease(f)), big = mix(1.75 * w3.pile.h / w3.h, 1, ease(f)), open = mix(.035, 1, ease(f)), whole = f > .999, moved = fanned !== f, turnBy = wrap(spin) * ease(f); fanned = f;
+    ring.style.transform = 'translateY(' + ((1 - ease(f)) * (g.V * .54 - w3.y)).toFixed(1) + 'px) rotateX(' + -mix(w3.pile.tilt, w3.tilt, ease(f)) + 'deg) rotateY(' + turnBy.toFixed(3) + 'deg)';
     fins.forEach((q, i) => {
       const own = -38 + (i - count / 2) * 360 / count * open, at = (own + turnBy) * Math.PI / 180, m = Math.cos(at) < 0 ? -1 : 1;
       if (q.month < 0 && (whole || q.c < 0)) { const c = others[(((q.free + (count - 12) * Math.floor((own + spin - 90) / 360)) % total) + total) % total]; if (c !== q.c) { q.c = c; paint(q.n, c); } }
@@ -169,17 +176,17 @@
       books12.forEach((b, k) => { const x = spots[b.i]; x.style.opacity = 1; books[b.i].style.opacity = there === 1 ? 0 : 1; if (c > 0) shades[b.i].style.opacity = .8 * (1 - part(u[k], 0, .3)); });
       if (!solid) return tab();
       glass.style.visibility = c > 0 ? 'visible' : 'hidden'; glass.style.opacity = there;
-      if (c > 0) solid.frame({ f: 0, spin, dt: 0, over: -1, calm: false, gather: { from: books12, u, h: g.h, x: Math.min(0, slide + g.W / 2 - w3.h * (g.small ? 1.3 : 2)), y: c < 1 ? kick * .5 : 0 } });
+      if (c > 0) solid.frame({ f: 0, spin, dt: 0, over: -1, calm: false, gather: { from: books12, u, h: g.h, x: Math.min(0, slide + g.W / 2 - w3.pile.h * (g.small ? 1.3 : 2)), y: c < 1 ? kick * .5 : 0 } });
       tab(); return;
     }
-    const big = 1.75, home = Math.min(0, slide + g.W - w3.w * big * .75 - g.W / 2), low = g.V * .54 - w3.y;
+    const big = 1.75, home = Math.min(0, slide + g.W - w3.pile.w * big * .75 - g.W / 2), low = g.V * .54 - w3.y;
     books12.forEach((b, k) => {
       const u = clamp((c - knock - k * stride) / (stride * 2.2)), on = c > 0 && c >= knock + k * stride; spots[b.i].style.opacity = on ? 0 : 1; b.n.style.visibility = on ? 'inherit' : 'hidden'; if (!on) return;
       const e = ease(u), hop = Math.sin(Math.PI * u), foot = (b.lean < 0 ? -b.t : b.t) / 2;
       b.n.style.transform = 'translate3d(' + (mix(b.x, home, e)).toFixed(2) + 'px,' + (mix(b.y, low, e) - hop * g.h * .2 - kick * (u === 1 ? 6 : 0)).toFixed(2) + 'px,0)'
         + ' translate(' + foot + 'px,' + b.tall / 2 + 'px) rotate(' + (b.lean * (1 - e) + hop * 9).toFixed(3) + 'deg) translate(' + -foot + 'px,' + -b.tall / 2 + 'px)'
-        + ' translate3d(' + (b.t / 2 * (1 - e)).toFixed(2) + 'px,0,' + (-b.w / 2 * (1 - e)).toFixed(2) + 'px) rotateX(' + (-w3.tilt * e).toFixed(3) + 'deg) rotateY(' + mix(90, b.own, e).toFixed(3) + 'deg) translateX(' + (w3.R * .16 * e).toFixed(2) + 'px)'
-        + ' scale3d(' + mix(1, big * w3.w / b.w, e).toFixed(4) + ',' + mix(1, big * w3.h / b.tall, e).toFixed(4) + ',' + mix(1, .12, e).toFixed(3) + ')';
+        + ' translate3d(' + (b.t / 2 * (1 - e)).toFixed(2) + 'px,0,' + (-b.w / 2 * (1 - e)).toFixed(2) + 'px) rotateX(' + (-w3.pile.tilt * e).toFixed(3) + 'deg) rotateY(' + mix(90, b.own, e).toFixed(3) + 'deg) translateX(' + (w3.pile.R * .16 * e).toFixed(2) + 'px)'
+        + ' scale3d(' + mix(1, big * w3.pile.w / b.w, e).toFixed(4) + ',' + mix(1, big * w3.pile.h / b.tall, e).toFixed(4) + ',' + mix(1, .12, e).toFixed(3) + ')';
     });
     if (c < 1 && fins.length) { ring.style.visibility = 'hidden'; pile.style.visibility = 'inherit'; if (glass) glass.style.visibility = 'hidden'; }
     tab();
@@ -378,7 +385,7 @@
   const row = (i,d) => '<li data-ch="' + d + '"><button type="button" class="go"><span class="num">' + roman(d) + '.</span><span class="nm">' + esc(called(i,d)) + '</span>' + (notes[i].text[d] ? '<span class="signed" aria-label="Written">⁕</span>' : '') + '</button><button type="button" class="ed" aria-label="Edit the name of chapter ' + roman(d) + '">Edit</button></li>';
   const rows = (i,a,b) => { let o = ''; for (let d=a; d<=b; d++) o+=row(i,d); return '<ol>' + o + '</ol>'; };
   const headed = (i,t,second) => '<div class="toc-title">' + botanical(second?15:13) + '<h2>' + t + '</h2>' + botanical(second?16:14) + '</div>';
-  const backLink = '<button type="button" class="back">Back to contents</button>';
+  const backLink = '<button type="button" class="back">Back to contents</button>', outLink = '<button type="button" class="back out">Back to shelf</button>';
   const runningHead = label => '<div class="running"><i>' + label + '</i></div>';
   const plateNo = (i,d) => notes[i].pictures[d] ?? (i + d - 1) % cuts.length;
   const picture = (i,d) => {
@@ -393,10 +400,10 @@
       '<div class="frontispiece">' + picture(i,d) + '<h2>' + name + '</h2><div class="weekday">' + when + '</div></div>' +
       '<div class="return">' + backLink + '</div></section>';
   };
-  const leftOf = (i,d) => d ? lead(i,d) : headed(i,MONTHS[i]) + rows(i,1,Math.ceil(new Date(year,i+1,0).getDate()/2));
+  const leftOf = (i,d) => d ? lead(i,d) : headed(i,MONTHS[i]) + rows(i,1,Math.ceil(new Date(year,i+1,0).getDate()/2)) + '<div class="return">' + outLink + '</div>';
   const rightOf = (i,d) => {
     const days = new Date(year,i+1,0).getDate();
-    if (!d) return g.small ? headed(i,MONTHS[i]) + rows(i,1,days) : headed(i,'Contents',true) + rows(i,Math.ceil(days/2)+1,days);
+    if (!d) return g.small ? '<div class="running mobile-date">' + outLink + '</div>' + headed(i,MONTHS[i]) + rows(i,1,days) : headed(i,'Contents',true) + rows(i,Math.ceil(days/2)+1,days);
     const label = 'Chapter ' + roman(d) + ', ' + esc(called(i,d));
     return '<div class="running mobile-date">' + backLink + '<i>' + d + ' ' + MONTHS[i] + '</i></div>' +
       runningHead(MONTHS[i] + '.') +
@@ -467,8 +474,10 @@
   const clear = (o, ms) => [shelf, title].forEach((n) => { const was = getComputedStyle(n).opacity; n.style.opacity = o; if (ms) n.animate([{ opacity: was }, { opacity: o }], { duration: ms, easing: 'ease-out' }); });
   const show = (i, d) => { loadMonth(i); view = { i, d }; inside.style.visibility = 'visible'; inside.style.setProperty('--cloth', CLOTH[i]); read.setAttribute('aria-label', MONTHS[i]); fill(); read.scrollTop = 0; };
   const penAt = () => { const w = pr.querySelector('.write'); if (!w) return; w.focus({ preventScroll: true }); const last = w.lastElementChild || w; const r = document.createRange(); r.selectNodeContents(last); r.collapse(!last.textContent); const s = w.getRootNode().getSelection?.() || getSelection(); s.removeAllRanges(); s.addRange(r); };
+  const bar = document.querySelector('meta[name="theme-color"]'), cream = bar.content;
+  const enter = (i) => { if (i >= 0) stage.style.setProperty('--room', ROOM[i]); stage.classList.toggle('reading', i >= 0); bar.content = i >= 0 ? ROOM[i] : cream; };
   const openBook = async (i) => {
-    if (busy || view) return; busy = true; wasY = el.style.overflowY; el.style.overflowY = 'hidden'; shelf.inert = true; show(i, 0);
+    if (busy || view) return; busy = true; wasY = el.style.overflowY; el.style.overflowY = 'hidden'; shelf.inert = true; show(i, 0); enter(i);
     if (calm.matches) { clear(0); await play(inside, [{ opacity: 0 }, { opacity: 1 }], 200, 'ease').finished; }
     else {
       read.classList.add('moving'); pl.style.visibility = 'hidden';
@@ -481,7 +490,7 @@
     if (!settled()) refit(); if (view && !busy) read.focus({ preventScroll: true });
   };
   const closeBook = async () => {
-    if (busy || !view) return; busy = true; const i = view.i; read.scrollTop = 0;
+    if (busy || !view) return; busy = true; const i = view.i; read.scrollTop = 0; enter(-1);
     const b = turn[i]; front = i; next = null; b.o = 1; b.v = 0; place();
     if (calm.matches) { clear(1); await play(inside, [{ opacity: 1 }, { opacity: 0 }], 160, 'ease').finished; inside.getAnimations().forEach((x) => x.cancel()); }
     else {
@@ -525,6 +534,7 @@
     if (li && t.closest('.ed:not(.on)')) { const d = li.dataset.ch; return run(() => { const now = inside.querySelector('.pg:not([style*="hidden"]) [data-ch="' + d + '"]'); if (now) rename(now); }); }
     if (li && t.closest('.go')) { const d = +li.dataset.ch; return void run(() => turnTo(d)); }
     if (t.closest('.plate')) { switchArt(); return; }
+    if (t.closest('.out')) return void run(closeBook);
     if (t.closest('.back')) return void run(() => turnTo(0));
     if (view.d && pr.contains(t) && !t.closest('.write, .lead')) return penAt();
     if (!view.d && !t.closest('.pg, .leaf')) run(closeBook);

@@ -34,17 +34,13 @@ a{color:#26211a}a:hover{color:#5f2a25}
 .shade{position:absolute;left:-6%;right:-6%;bottom:-7px;height:14px;border-radius:50%;background:radial-gradient(closest-side,#26211a99,#26211a00)}
 .book{position:absolute;inset:0;display:block;pointer-events:auto;transform-origin:50% 100%;visibility:hidden}
 .book a{position:absolute;left:0;bottom:0;display:block;text-decoration:none;perspective:1600px;perspective-origin:50% 60%}
-.spine,.cover{position:absolute;bottom:0;display:block;overflow:hidden}
-.spine{left:0;border-radius:2px;transform-origin:100% 50%}
-.spine img{position:absolute;height:100%;width:auto;max-width:none;left:50%;transform:translateX(-50%)}
-.label{position:absolute;inset:24% 8%;display:grid;place-items:center;border:3px double}
-.label span{writing-mode:vertical-rl;line-height:1}
-.gloss{position:absolute;inset:0;background:linear-gradient(90deg,#0009,#0002 14%,#fff2 34%,#0000 55%,#0003 84%,#0009)}
-.cover{border-radius:1px 3px 3px 1px;transform-origin:0 50%;visibility:hidden}
+.spine,.cover{position:absolute;bottom:0;display:block}
+.spine{left:0;transform-origin:100% 50%}
+/* The pictures of the spines reach a little past the book, for its rounded head and tail. */
+.spine img,.spine .dark{position:absolute;left:-2.5%;top:-2.5%;width:105%;height:105%;max-width:none}
+.cover{transform-origin:0 50%;visibility:hidden}
 .cover img{display:block;width:100%;height:100%}
-.numeral{position:absolute;transform:translate(-50%,-50%);line-height:1;text-shadow:0 1px 0 #0009}
-.cover .gloss{background:linear-gradient(90deg,#0006,#fff2 2.5%,#0003 5%,#0000 9% 97%,#0004)}
-.dark{position:absolute;inset:0;background:#000;opacity:0}
+.dark{position:absolute;inset:0;background:#000;opacity:0;-webkit-mask-size:100% 100%;mask-size:100% 100%}
 
 /* End. The wheel of covers. */
 .end,.inside{position:absolute;inset:0;z-index:1;overflow:hidden;visibility:hidden}
@@ -62,11 +58,14 @@ a{color:#26211a}a:hover{color:#5f2a25}
   .break.phone{display:block}.break.wide{display:none}
   .oval{top:0;margin:.14em 0 0}
   .shelf{bottom:44px;gap:18px}
-  .quote{font-size:20px}
+  .quote{font-size:20px;width:8.4em;margin-inline:auto;text-wrap:balance}
   .peek{left:16px;top:86px;width:92px}
 }
 @media(prefers-reduced-motion:reduce){.fin,.peek{transition:none}}
 
+/* While a book is open the page behind it takes a light tint of its cover. The small prints in the bar sit on the same colour. */
+.room{position:absolute;inset:0;z-index:-1;background:var(--room);opacity:0;transition:opacity 520ms cubic-bezier(.45,0,.25,1) 60ms}
+.reading .room{opacity:1;transition:opacity 760ms cubic-bezier(.45,0,.25,1) 80ms}
 /* Navigation. */
 /* The three prints stay in register as the bookmark reveals the gold impression. */
 .running-nav {
@@ -78,6 +77,13 @@ a{color:#26211a}a:hover{color:#5f2a25}
   display:flex;
   justify-content:center;
   pointer-events:none;
+  transition:opacity 320ms ease-out 260ms,visibility 0s 260ms;
+}
+/* Inside a book there is only the book. */
+.reading .running-nav {
+  opacity:0;
+  visibility:hidden;
+  transition:opacity 240ms ease-out,visibility 0s 240ms;
 }
 .imprint {
   width:min(428px, calc(100% - 12px));
@@ -129,9 +135,15 @@ a{color:#26211a}a:hover{color:#5f2a25}
   height:52px;
   flex:none;
   margin-bottom:3px;
-  background:var(--page);
+  background-color:var(--page);
+  transition:background-color 520ms cubic-bezier(.45,0,.25,1) 60ms;
   pointer-events:none;
 }
+.reading .imprint .engraved {
+  background-color:var(--room);
+  transition:background-color 760ms cubic-bezier(.45,0,.25,1) 80ms;
+}
+@media(prefers-reduced-motion:reduce){.room,.reading .room,.imprint .engraved,.reading .imprint .engraved{transition-duration:200ms;transition-delay:0s;transition-timing-function:ease}}
 .imprint .engraved img {
   display:block;
   position:absolute;
@@ -211,7 +223,7 @@ a{color:#26211a}a:hover{color:#5f2a25}
 @font-face{font-family:"Journal Fell";src:url(fonts/im-fell-english-italic.woff2) format("woff2");font-display:swap;font-style:italic}
 @font-face{font-family:"Journal Initials";src:url(fonts/initials.ttf) format("truetype");font-display:swap;unicode-range:U+0041-005A}
 [data-spread]{
-  --h:min(calc(100dvh - 136px),calc((100vw - 72px)/1.5),900px);
+  --h:min(calc(100dvh - 72px),calc((100vw - 72px)/1.5),900px);
   --e:.48em;--ink:#281f14;--carmine:#7d3426;--stock:#ecdbb8;
   --roman:"Journal Fell","Times New Roman",Times,serif;
   --paper:url(art/paper.png);
@@ -219,7 +231,7 @@ a{color:#26211a}a:hover{color:#5f2a25}
   font:400 clamp(14px,calc(var(--h)/39),24px)/1.45 var(--roman);transform-origin:0 0;
   color:var(--ink);font-kerning:normal;font-variant-ligatures:common-ligatures;
 }
-[data-read]{position:absolute;inset:80px 0 0;overflow:hidden auto;overscroll-behavior:contain;display:flex;padding:20px 0 30px;box-sizing:border-box;outline:none;scroll-padding-block:52px}
+[data-read]{position:absolute;inset:0;overflow:hidden auto;overscroll-behavior:contain;display:flex;padding:24px 0 28px;box-sizing:border-box;outline:none;scroll-padding-block:52px}
 [data-read].moving{overflow:visible}
 .pg{
   position:relative;isolation:isolate;box-sizing:border-box;flex:none;width:50%;min-height:100%;
@@ -258,7 +270,7 @@ a{color:#26211a}a:hover{color:#5f2a25}
 .botanical{width:2.48em;height:3.85em;object-fit:contain;filter:contrast(1.5) saturate(.75);mix-blend-mode:multiply}
 .toc-title h2{font-size:1.7em;letter-spacing:.016em;font-style:italic}
 .pg ol{list-style:none;margin:0 auto;width:94%;padding:0;box-sizing:border-box;font-size:1.12em}
-.pg li{display:flex;align-items:center;height:1.6em;position:relative}
+.pg li{display:flex;align-items:center;height:1.5em;position:relative}
 .pg .num{flex:none;box-sizing:border-box;width:4.1em;padding-right:.85em;text-align:right;font:normal .86em "Times New Roman",serif;letter-spacing:.02em}
 .pg .go{flex:1;min-width:0;height:100%;display:flex;align-items:center}
 .pg .nm{flex:0 1 auto;min-width:0;font-style:italic;font-size:1em;word-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -285,6 +297,7 @@ a{color:#26211a}a:hover{color:#5f2a25}
 .weekday{font-size:.88em;word-spacing:.10em;letter-spacing:.145em;text-transform:uppercase}
 .pg .back{min-height:40px;padding:0 .5em;color:var(--carmine);font-size:.94em;font-style:italic}
 .return{display:flex;align-items:center;justify-content:center;gap:.6em}
+.pg ol+.return{margin:auto 0 -.7em}
 .return::before,.return::after{content:"";width:1.45em;height:1px;background:var(--carmine);opacity:.7}
 /* Only the headpiece is visible. The user's full original reference stays unmodified. */
 .crown{background:url(art/griffins.png) center 9.17%/161.29% auto no-repeat;
@@ -327,8 +340,8 @@ a{color:#26211a}a:hover{color:#5f2a25}
   .engraving{height:9em}.toc-title h2{font-size:1.43em}
 }
 @media (max-width:699px){
-  [data-read]{padding:10px 0 22px}
-  [data-spread]{--h:calc(100svh - 122px);width:calc(100vw - 32px);font-size:17px}
+  [data-read]{padding:18px 0 22px}
+  [data-spread]{--h:calc(100svh - 50px);width:calc(100vw - 32px);font-size:17px}
   .pg{width:100%;padding:1.6em 7.7% 1.6em 8.4%;--corners:.52em}
   .pg::before{inset:calc(-1*var(--e));border-radius:.65em}
   .pg[data-left]{display:none}.leaf{left:0;width:100%}.face .pg[data-left]{display:flex}
