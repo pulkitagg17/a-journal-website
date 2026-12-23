@@ -555,9 +555,43 @@
   const resized = () => { measure(); if (fins.length) { build(); if (closed > 0) { shut(closed); if (closed === 1) wheel(wanted); } } el.scrollTop = pos * el.clientHeight; refit(); }; addEventListener('resize', resized);
   measure(); document.fonts.ready.then(measure);
   // Counted in screens of scroll: the shelf is complete at 2 and rests until 2.6, the books are collected at 4.8, the wheel is open at 6.
-  const stops = [0, 2, 6];
+  // Until REST nothing on the shelf changes, so the books can be looked at in peace.
+  const stops = [0, 2, 6], REST = 2.58, LEAVE = 2.6;
   // The bar travels along the same scroll, slowly enough to watch. Any scroll or touch takes over.
   let trip = null;
+  const travel = (to, now) => {
+    const from = el.scrollTop, far = Math.abs(to - from) / el.clientHeight;
+    if (calm.matches || far < .01) { trip = null; el.scrollTop = to; return false; }
+    trip = { from, to, t0: now, ms: Math.max(300, (to > from ? 1050 : 500) * far) }; return true;
+  };
+  // The shelf is a stopping place. A scroll that began on another page ends here, however hard it was.
+  // The next one leaves, and once it has, the journey finishes by itself: it never stops half way.
+  let gate = null, touching = false, moved = 0, way = 0, seen = 0, wheeled = 0, push = 0;
+  const gesture = (touch) => { const at = el.scrollTop / (el.clientHeight || 1); gate = at < 1.99 ? { way: 1, touch } : at > LEAVE ? { way: -1, touch } : null; };
+  el.addEventListener('wheel', (e) => {
+    const d = Math.abs(e.deltaY);
+    if (e.timeStamp - wheeled > 160) gesture(false);
+    else if (gate?.at && e.timeStamp - gate.at > 600 && d > push * 1.6 + 8) gate = null;   // a second push, while the first still coasts
+    wheeled = e.timeStamp; push = d;
+  }, { passive: true });
+  el.addEventListener('keydown', (e) => { if (!e.repeat) gesture(false); });
+  el.addEventListener('touchstart', () => { touching = true; gesture(true); }, { passive: true });
+  ['touchend', 'touchcancel'].forEach((t) => el.addEventListener(t, (e) => { touching = e.touches.length > 0; }, { passive: true }));
+  const settle = (now) => {
+    const h = el.clientHeight || 1; let at = el.scrollTop / h;
+    if (trip || view) { seen = at; return; }
+    if (gate && (at - 2) * gate.way > 0) {
+      gate.at ??= now;
+      if (!gate.touch && now - gate.at > 1800) gate = null; else { el.scrollTop = 2 * h; at = 2; moved = now; }
+    }
+    if (Math.abs(at - seen) > .0005) { way = Math.sign(at - seen); moved = now; }
+    seen = at; const quiet = now - moved;
+    if (touching || !moved || quiet < 250) return;
+    gate = null;
+    if (at > 1.8 && at < 1.998) travel(2 * h, now);
+    else if (at > 2.002 && at < LEAVE) { if (quiet > 900) { el.scrollTop = 2 * h; seen = 2; } }   // a small scroll is forgotten
+    else if (at >= LEAVE && at < 5.99) travel(way > 0 || at > 5.6 ? 6 * h : 2 * h, now);
+  };
   // Drag (or swipe sideways) to spin the wheel. Point at a cover, or tap it, to see it up front.
   let grab = null, over = -1;
   const finAt = (e) => { const n = e.target.closest && e.target.closest('[data-fin]'); return n ? +n.dataset.fin : -1; };
@@ -575,9 +609,8 @@
   back.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') over = -1; });
   links.forEach((a, i) => a.addEventListener('click', (e) => {
     e.preventDefault(); if (view) { run(() => { if (!view) { if (i !== 1) a.click(); return; } closeBook().then(() => { if (i !== 1) a.click(); }); }); return; }
-    const from = el.scrollTop, to = Math.min(stops[i] * el.clientHeight, el.scrollHeight - el.clientHeight), far = Math.abs(to - from) / el.clientHeight;
-    if (calm.matches || far < .01) { trip = null; bound = -1; el.scrollTop = to; return; }
-    bound = i; tab(); trip = { from, to, t0: performance.now(), ms: Math.max(300, (to > from ? 1050 : 500) * far) };
+    const to = Math.min(stops[i] * el.clientHeight, el.scrollHeight - el.clientHeight);
+    if (travel(to, performance.now())) { bound = i; tab(); } else bound = -1;
   }));
   ['wheel', 'touchstart', 'pointerdown', 'keydown'].forEach((t) => el.addEventListener(t, () => { trip = null; if (bound >= 0) { bound = -1; tab(); } }, { passive: true }));
   // Hover (or tap, or Tab key) turns a book to its cover, once all the books have landed.
@@ -596,18 +629,19 @@
   });
   stage.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { point = null; ask(-1, performance.now(), 140); } });
   stage.addEventListener('pointerdown', (e) => { finger = e.pointerType === 'touch'; });
-  stage.addEventListener('click', (e) => { const i = bookAt(e); if (i >= 0) e.preventDefault(); if (view) return; if (i >= 0 && (!finger || i === front) && shown > .985 && pos < 2.3) { openBook(i); return; } if (finger) { point = null; next = { i, t: 0 }; } });
+  stage.addEventListener('click', (e) => { const i = bookAt(e); if (i >= 0) e.preventDefault(); if (view) return; if (i >= 0 && (!finger || i === front) && shown > .985 && pos < REST) { openBook(i); return; } if (finger) { point = null; next = { i, t: 0 }; } });
   stage.addEventListener('focusin', (e) => { const i = bookAt(e); if (i >= 0 && e.target.matches(':focus-visible')) { point = null; next = { i, t: 0 }; } });
   stage.addEventListener('focusout', (e) => { if (bookAt(e) >= 0 && !point) next = { i: -1, t: 0 }; });
   // Follow the scroll with a little glide, both down and up.
   let last = 0;
   const step = (now) => {
     if (trip) { const u = clamp((now - trip.t0) / trip.ms); el.scrollTop = mix(trip.from, trip.to, u < .5 ? 2 * u * u : 1 - 2 * (1 - u) * (1 - u)); if (u === 1) trip = null; }
+    settle(now);
     const goal = el.scrollTop / (el.clientHeight || 1), dt = Math.min(100, now - last); last = now;
     const was = pos; pos = calm.matches || Math.abs(goal - pos) < .0008 ? goal : pos + (goal - pos) * (1 - Math.exp(-dt / 110));
     if (!calm.matches) {   // However fast the scroll, the collecting is never skipped: it plays at a pace the eye can follow.
-      if (pos > 2.4 && was < 6) pos = Math.min(pos, Math.max(was, 2.4) + dt * .00085); if (pos < was && was > 2.4) pos = Math.max(pos, was - dt * .0024);
-      if (was <= 2.4 && pos > 2.4 && turn.some((b) => b.o > .01)) pos = 2.4;   // an open book closes first
+      if (pos > REST && was < 6) pos = Math.min(pos, Math.max(was, REST) + dt * .00085); if (pos < was && was > REST) pos = Math.max(pos, was - dt * .0024);
+      if (was <= REST && pos > REST && turn.some((b) => b.o > .01)) pos = REST;   // an open book closes first
     }
     const p = clamp(pos / 2), c = pos > 4.798 ? 1 : part(pos, 2.6, 4.8), f = pos > 5.997 ? 1 : part(pos, 4.9, 6);
     if (bound >= 0 && !trip && pos === goal) bound = -1;   // arrived: the bookmark follows the scroll again
@@ -619,7 +653,7 @@
       if (f < 1) { over = -1; pace = 0; } else if (!(grab && grab.on)) { pace += (calmly - pace) * (1 - Math.exp(-s * (over >= 0 ? 9 : 2))); spin += pace * s; }
       lift(over); if (c === 1 && (f < 1 ? f !== fanned : true)) wheel(calm.matches ? 1 : f);
     }
-    if (shown < .97 || pos > 2.3) { front = -1; next = null; } else if (next && now >= next.t && shown > .985) { front = next.i; next = null; }
+    if (shown < .97 || pos >= REST) { front = -1; next = null; } else if (next && now >= next.t && shown > .985) { front = next.i; next = null; }
     let busy = false; const s = Math.min(.033, dt / 1000);
     turn.forEach((b, i) => {
       const want = +(i === front); if (b.o === want && !b.v) return;
@@ -628,7 +662,7 @@
     });
     if (busy) place();
     // The shelf can slide under a cursor that is standing still: turn the book it now rests on.
-    else if (front < 0 && point && !next && shown > .985 && pos < 2.3) { const i = bookAt({ target: el.getRootNode().elementFromPoint(point.cx, point.cy) || el }); if (i >= 0) ask(i, now, 50); }
+    else if (front < 0 && point && !next && shown > .985 && pos < REST) { const i = bookAt({ target: el.getRootNode().elementFromPoint(point.cx, point.cy) || el }); if (i >= 0) ask(i, now, 50); }
     requestAnimationFrame(step);
   };
   requestAnimationFrame(step);
