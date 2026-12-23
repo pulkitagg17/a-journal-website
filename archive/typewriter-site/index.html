@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8e1d1">
+<title>My Journal</title>
+<link rel="icon" href="covers/12.jpg">
+<link rel="preload" href="fonts/libertinus-mono.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main id="shelf" class="home">
+  <div class="bar">
+    <p id="yearCount"></p>
+    <a id="writeToday" class="btn btn-fill">Write today</a>
+  </div>
+  <div class="head">
+    <div class="years">
+      <button id="yearPrev" aria-label="Previous year">‹</button>
+      <output id="year" aria-live="polite"></output>
+      <button id="yearNext" aria-label="Next year">›</button>
+    </div>
+    <h1>Journal</h1>
+  </div>
+  <section id="rack" class="rack" aria-label="Twelve books, one for each month">
+    <ol id="books" class="standing"></ol>
+  </section>
+  <footer class="foot">
+    <p>Bindings from <a href="https://online-exhibitions.library.columbia.edu/exhibits/show/bindings" target="_blank" rel="noopener">Judging a Book by Its Cover</a>, Columbia University Libraries.</p>
+    <button id="browse" class="link"></button>
+    <p id="sampleNote" hidden>Some entries are samples. <button id="clearSamples" class="link">Remove samples</button></p>
+  </footer>
+</main>
+
+<div id="stage" class="stage" role="dialog" aria-modal="true" aria-labelledby="bookTitle" hidden>
+  <div class="veil" id="veil"></div>
+  <button id="closeBook" class="btn close">Close book</button>
+  <div class="spread" id="spread">
+    <div class="page page-right" id="pageRight" tabindex="-1"></div>
+    <div class="leaf" id="leaf">
+      <div class="face page page-left" id="pageLeft"></div>
+      <div class="face cover" id="leafCover"></div>
+    </div>
+  </div>
+</div>
+
+<div id="chapter" class="chapter" hidden></div>
+
+<dialog id="mover" class="mover" aria-labelledby="moverTitle"></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script src="app.js"></script>
+</body>
+</html>

@@ -1,0 +1,353 @@
+/* My Journal. The page: parchment, ink and three typefaces, all served from this folder. */
+@font-face{font-family:"Libertinus Serif";src:url(fonts/libertinus.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Libertinus Serif";src:url(fonts/libertinus-italic.woff2) format("woff2");font-display:swap;font-style:italic}
+@font-face{font-family:"Libertinus Mono";src:url(fonts/libertinus-mono.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Cormorant;src:url(fonts/cormorant.woff2) format("woff2");font-display:swap;font-weight:300}
+:root{--serif:"Libertinus Serif","Times New Roman",serif;--mono:"Libertinus Mono","Courier New",monospace}
+html,body{margin:0;height:100%;overflow:hidden;background:#e8e1d1}
+a{color:#26211a}a:hover{color:#5f2a25}
+#journal{height:100vh;height:100dvh;overflow:hidden auto;outline:none;background:#e8e1d1;color:#26211a;font:15px/1.5 var(--mono)}
+.track{height:700vh;height:700dvh}
+.stage{position:sticky;top:0;height:100vh;height:100dvh;overflow:hidden}
+
+/* Headline. The three pictures sit among the words like letters. */
+.headline{position:absolute;inset:74px 0 44px;margin:0;display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;align-content:center;gap:0 .24em;
+  font:400 clamp(64px,min(12.6vw,21.5vh),230px)/.82 var(--serif)}
+.break{flex:0 0 100%;height:0}.break.phone{display:none}
+.thin{font-family:Cormorant,var(--serif);font-weight:300;font-size:1.045em;line-height:.78}
+.typed{font-family:var(--mono);letter-spacing:-.02em}
+.journal{position:relative;display:block;transform-origin:0 0}
+.journal>span{position:absolute;left:100%;top:0;opacity:0}
+.slot{position:relative;display:block;flex:none;overflow:hidden}
+.slot img{position:absolute;display:block;max-width:none;height:auto;opacity:0}
+.arch{width:.98em;height:.68em;border-radius:.49em .49em 0 0}
+.land{width:1.42em;height:.66em;border-radius:.09em}
+.oval{width:.98em;height:.88em;border-radius:50%;transform:rotate(-14deg);top:.17em;margin:-.3em 0 -.14em .04em}
+.upright{position:absolute;inset:0;transform:rotate(14deg) scale(1.2)}
+.hint{position:absolute;left:0;right:0;bottom:24px;text-align:center;font-size:14px;color:#5a5042}
+
+/* Shelf. Sizes are in em of the shelf, which app.js sets from the window. */
+.shelf{position:absolute;left:0;right:0;bottom:64px;font-size:480px;display:flex;flex-wrap:wrap;justify-content:center;gap:18px 3px}
+.row{display:flex;align-items:flex-end;justify-content:center;gap:3px;position:relative;pointer-events:none}
+.line{position:absolute;left:-100vw;right:-100vw;bottom:-1px;height:1px;background:#26211a88}
+.spot{position:relative;display:block;flex:none}
+.shade{position:absolute;left:-6%;right:-6%;bottom:-7px;height:14px;border-radius:50%;background:radial-gradient(closest-side,#26211a99,#26211a00)}
+.book{position:absolute;inset:0;display:block;pointer-events:auto;transform-origin:50% 100%;visibility:hidden}
+.book a{position:absolute;left:0;bottom:0;display:block;text-decoration:none;perspective:1600px;perspective-origin:50% 60%}
+.spine,.cover{position:absolute;bottom:0;display:block;overflow:hidden}
+.spine{left:0;border-radius:2px;transform-origin:100% 50%}
+.spine img{position:absolute;height:100%;width:auto;max-width:none;left:50%;transform:translateX(-50%)}
+.label{position:absolute;inset:24% 8%;display:grid;place-items:center;border:3px double}
+.label span{writing-mode:vertical-rl;line-height:1}
+.gloss{position:absolute;inset:0;background:linear-gradient(90deg,#0009,#0002 14%,#fff2 34%,#0000 55%,#0003 84%,#0009)}
+.cover{border-radius:1px 3px 3px 1px;transform-origin:0 50%;visibility:hidden}
+.cover img{display:block;width:100%;height:100%}
+.numeral{position:absolute;transform:translate(-50%,-50%);line-height:1;text-shadow:0 1px 0 #0009}
+.cover .gloss{background:linear-gradient(90deg,#0006,#fff2 2.5%,#0003 5%,#0000 9% 97%,#0004)}
+.dark{position:absolute;inset:0;background:#000;opacity:0}
+
+/* End. The wheel of covers. */
+.end,.inside{position:absolute;inset:0;z-index:1;overflow:hidden;visibility:hidden}
+.table{position:absolute;inset:0;overflow:hidden;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none}
+.scene,.pile{position:absolute;inset:0}.pile{pointer-events:none}
+.ring{position:absolute;left:50%;top:50%;width:0;height:0;transform-style:preserve-3d}
+.fin{position:absolute;display:block;border-radius:3px;transition:translate 220ms cubic-bezier(.23,1,.32,1)}
+.quote{position:absolute;left:0;right:0;top:50%;margin:0;text-align:center;pointer-events:none;font:clamp(20px,2vw,30px)/1.2 var(--serif);opacity:0}
+.peek{position:absolute;left:40px;top:18px;width:clamp(78px,min(9vw,15vh),150px);aspect-ratio:260/364;border-radius:3px;opacity:0;scale:.96;transform-origin:0 0;pointer-events:none;
+  transition:opacity 180ms ease-out,scale 180ms cubic-bezier(.23,1,.32,1)}
+
+@media(max-width:699px){
+  .headline{inset:74px 0 52px;font-size:min(76px,19.5vw);line-height:.88}
+  .break.phone{display:block}.break.wide{display:none}
+  .oval{top:0;margin:.14em 0 0}
+  .shelf{bottom:44px;gap:18px}
+  .quote{font-size:20px}
+  .peek{left:16px;top:86px;width:92px}
+}
+@media(prefers-reduced-motion:reduce){.fin,.peek{transition:none}}
+
+/* Navigation. */
+/* The three prints stay in register as the bookmark reveals the gold impression. */
+.running-nav {
+  --page:#e8e1d1;
+  --ink:#2c231a;
+  --rubric:#852b20;
+  position:relative;
+  z-index:2;
+  display:flex;
+  justify-content:center;
+  pointer-events:none;
+}
+.imprint {
+  width:min(428px, calc(100% - 12px));
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  font:400 21px/1 "Libertinus Serif","Times New Roman",serif;
+}
+.imprint [data-nav] {
+  position:relative;
+  height:80px;
+  display:flex;
+  flex-direction:column;
+  align-items:center;
+  pointer-events:auto;
+  color:var(--ink);
+  text-decoration:none;
+  -webkit-tap-highlight-color:transparent;
+  transition:color 140ms ease;
+}
+.imprint [data-nav]+[data-nav]::after {
+  content:"";
+  position:absolute;
+  top:42px;
+  left:-18px;
+  width:36px;
+  height:7px;
+  background:#80582e;
+  clip-path:polygon(0 44%,40% 41%,50% 0,60% 41%,100% 44%,100% 55%,60% 59%,50% 100%,40% 59%,0 55%);
+  pointer-events:none;
+}
+.imprint [aria-current] {
+  color:var(--rubric);
+  font-style:italic;
+}
+.imprint [data-nav]:focus-visible {
+  outline:none;
+}
+.imprint [data-nav]:focus-visible > span:last-child {
+  outline:2px solid var(--rubric);
+  outline-offset:4px;
+  border-radius:1px;
+}
+.imprint .engraved {
+  position:relative;
+  isolation:isolate;
+  display:block;
+  overflow:hidden;
+  width:70px;
+  height:52px;
+  flex:none;
+  margin-bottom:3px;
+  background:var(--page);
+  pointer-events:none;
+}
+.imprint .engraved img {
+  display:block;
+  position:absolute;
+  top:46%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  width:var(--print-w);
+  max-width:none;
+  height:auto;
+  mix-blend-mode:multiply;
+  filter:var(--inked);
+  transition:translate 180ms cubic-bezier(.2,.7,.3,1);
+}
+.imprint [href="#home"] {
+  --print-w:96px;
+  --inked:grayscale(1) contrast(3.5) brightness(1.13);
+  --gold:grayscale(1) contrast(3.5) brightness(1.13) invert(1) sepia(1) saturate(2.2) brightness(.92);
+}
+.imprint [href="#journals"] {
+  --print-w:68px;
+  --inked:grayscale(1) contrast(1.92) brightness(1.04);
+  --gold:grayscale(1) contrast(1.92) brightness(1.04) invert(1) sepia(1) saturate(2.2) brightness(.94);
+}
+.imprint [href="#end"] {
+  --print-w:52px;
+  --inked:grayscale(1) sepia(.48) brightness(.72);
+  --gold:brightness(0) invert(1) sepia(1) saturate(2.3) brightness(.92);
+}
+.imprint .ribbon {
+  position:absolute;
+  inset:0;
+  overflow:hidden;
+  isolation:isolate;
+  background:linear-gradient(90deg,#722018,#933326 9%,#81281d 48%,#933326 91%,#722018);
+  clip-path:polygon(0 0,100% 0,100% 0,50% -16%,0 0);
+  transition:clip-path 160ms cubic-bezier(.5,0,.8,.5);
+}
+.imprint .ribbon::after {
+  content:"";
+  position:absolute;
+  inset:0 3px;
+  border-inline:1px solid #f2bf7675;
+}
+.imprint .ribbon img {
+  mix-blend-mode:screen;
+  filter:var(--gold);
+}
+.imprint [aria-current] .ribbon {
+  clip-path:polygon(0 0,100% 0,100% 100%,50% 84%,0 100%);
+  transition:clip-path 290ms cubic-bezier(.18,.74,.16,1);
+}
+@media(hover:hover) and (pointer:fine) {
+  .imprint [data-nav]:hover{color:var(--rubric)}
+  .imprint [data-nav]:not([aria-current]):hover .engraved img{translate:0 -2px}
+}
+.imprint [data-nav]:active > span:last-child {translate:0 1px}
+@media(max-width:530px) {
+  .imprint{max-width:375px;font-size:19px}
+  .imprint [data-nav]+[data-nav]::after {top:41px;width:18px;left:-9px;height:6px}
+}
+@media(max-width:365px) {
+  .imprint [data-nav]+[data-nav]::after {display:none}
+}
+@media(prefers-reduced-motion:reduce) {
+  .imprint [data-nav],.imprint .engraved img,.imprint .ribbon,.imprint [aria-current] .ribbon{transition:none}
+  .imprint [data-nav]:not([aria-current]):hover .engraved img,.imprint [data-nav]:active > span:last-child{translate:none}
+}
+@media(forced-colors:active) {
+  .imprint [aria-current] span:last-child{text-decoration:underline;text-underline-offset:.18em}
+  .imprint .ribbon{display:none}
+  .imprint [data-nav]:focus-visible > span:last-child{outline-color:Highlight}
+}
+
+/* Inside a book. */
+/* Both leaves use the paper in the same blank spread. The boards keep the cover's own color. */
+@font-face{font-family:"Journal Fell";src:url(fonts/im-fell-english.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Journal Fell";src:url(fonts/im-fell-english-italic.woff2) format("woff2");font-display:swap;font-style:italic}
+@font-face{font-family:"Journal Initials";src:url(fonts/initials.ttf) format("truetype");font-display:swap;unicode-range:U+0041-005A}
+[data-spread]{
+  --h:min(calc(100dvh - 136px),calc((100vw - 72px)/1.5),900px);
+  --e:.48em;--ink:#281f14;--carmine:#7d3426;--stock:#ecdbb8;
+  --roman:"Journal Fell","Times New Roman",Times,serif;
+  --paper:url(art/paper.png);
+  position:relative;display:flex;flex:none;width:calc(var(--h)*1.5);min-height:var(--h);margin:auto;
+  font:400 clamp(14px,calc(var(--h)/39),24px)/1.45 var(--roman);transform-origin:0 0;
+  color:var(--ink);font-kerning:normal;font-variant-ligatures:common-ligatures;
+}
+[data-read]{position:absolute;inset:80px 0 0;overflow:hidden auto;overscroll-behavior:contain;display:flex;padding:20px 0 30px;box-sizing:border-box;outline:none;scroll-padding-block:52px}
+[data-read].moving{overflow:visible}
+.pg{
+  position:relative;isolation:isolate;box-sizing:border-box;flex:none;width:50%;min-height:100%;
+  padding:1.7em 3.05em 1.85em 3.4em;display:flex;flex-direction:column;color:var(--ink);
+  --edge:91.87%;--fold:90deg;--corners:0 .6em .72em 0;
+}
+.pg[data-left]{--edge:8.13%;--fold:270deg;--corners:.6em 0 0 .72em;padding-inline:3.05em 3.4em}
+.pg::before{
+  content:'';position:absolute;z-index:-2;inset:calc(-1*var(--e)) calc(-1*var(--e)) calc(-1*var(--e)) 0;
+  background:linear-gradient(90deg,#0002,#fff0 18%),var(--cloth);border-radius:0 .72em .84em 0;
+  box-shadow:inset 0 1px 1px #fff4,inset 0 -2px 2px #0005,0 .22em .15em -.09em #2618084a,0 1.1em 2em -.6em #30211366;
+}
+.pg[data-left]::before{inset:calc(-1*var(--e)) 0 calc(-1*var(--e)) calc(-1*var(--e));border-radius:.72em 0 0 .84em}
+.pg::after{
+  content:'';position:absolute;z-index:-1;inset:0;pointer-events:none;
+  background:linear-gradient(var(--fold),#3e270d1f,transparent 10%,#f8e1a310 89%,#58320f09 100%),
+    linear-gradient(#f7d78530,#deb65121),var(--paper) var(--edge) 29.76%/219.4286% 119.6262% no-repeat,var(--stock);
+  border-radius:var(--corners);box-shadow:0 2px 1px #1f130a8c,inset 0 1px 1px #fff7,inset 0 -1px #67421840;
+}
+.pg:has(.lead),.pg.paper{padding-block:1.18em 1.26em}
+.pg.paper{height:max(var(--h),30em)}
+/* The paper stays put even for a long chapter. Native editing and selection handle the scroll. */
+.manuscript{display:flex;flex-direction:column;flex:1;min-height:0;overflow:auto;scrollbar-width:thin;
+  scrollbar-color:#7555354d transparent;scroll-padding-block:1em;margin:.32em -.9em -.1em;padding:0 .9em;
+  mix-blend-mode:multiply;overflow-anchor:none;-webkit-mask-image:linear-gradient(#0000,#000 .6em calc(100% - 1.3em),#0000);mask-image:linear-gradient(#0000,#000 .6em calc(100% - 1.3em),#0000)}
+.manuscript>*{flex-shrink:0}
+.manuscript .write{flex:1 0 auto;padding:0 0 1.3em}
+.manuscript:focus{outline:0}
+.pg button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;text-align:left;-webkit-tap-highlight-color:transparent}
+.pg button:focus-visible{outline:1.5px solid var(--carmine);outline-offset:2px;border-radius:2px}
+.pg h2,.running,.weekday,.pg ol,.write,.return{mix-blend-mode:multiply}
+.pg h2{font-weight:400;margin:0;text-align:center;line-height:1.18}
+.pg ::selection{background:#cbaf73;color:#241808}
+.toc-title{display:flex;align-items:center;justify-content:space-between;height:5.1em;margin:0 .18em 1.12em;
+  border-top:1px solid #51361e9e;border-bottom:3px double #51361e94}
+.botanical{width:2.48em;height:3.85em;object-fit:contain;filter:contrast(1.5) saturate(.75);mix-blend-mode:multiply}
+.toc-title h2{font-size:1.7em;letter-spacing:.016em;font-style:italic}
+.pg ol{list-style:none;margin:0 auto;width:94%;padding:0;box-sizing:border-box;font-size:1.12em}
+.pg li{display:flex;align-items:center;height:1.6em;position:relative}
+.pg .num{flex:none;box-sizing:border-box;width:4.1em;padding-right:.85em;text-align:right;font:normal .86em "Times New Roman",serif;letter-spacing:.02em}
+.pg .go{flex:1;min-width:0;height:100%;display:flex;align-items:center}
+.pg .nm{flex:0 1 auto;min-width:0;font-style:italic;font-size:1em;word-spacing:.07em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.signed{margin-left:.55em;color:var(--carmine);line-height:1}
+.pg input.nm{font-family:inherit;line-height:inherit;color:inherit;flex:1;height:100%;box-sizing:border-box;padding:0;margin:0;border:0;border-bottom:1px solid var(--carmine);border-radius:0;background:none;outline:none}
+.pg .ed{position:absolute;right:0;top:0;height:100%;padding:0 0 0 1em;font-size:.86em;color:var(--carmine);opacity:0;transition:opacity 120ms ease}
+.pg .ed.on{position:static;flex:none}.pg .ed.on,.pg li:focus-within .ed{opacity:1}
+.pg li:focus-within .go{padding-right:3em}
+.running{position:relative;text-align:center;font-size:1.03em;line-height:1.25}
+.lead{mix-blend-mode:multiply;min-height:max(27.5em,calc(var(--h) - 2.44em));display:flex;flex-direction:column;position:sticky;top:1em;text-align:center}
+.frontispiece{margin:auto 0;padding-bottom:1.6em}
+.pg .plate{width:100%;display:block;position:relative;mix-blend-mode:multiply;text-align:center}
+.engraving{display:block;width:100%;height:12.3em;object-fit:contain;mix-blend-mode:multiply;
+  filter:grayscale(1) contrast(1.63) brightness(1.04) sepia(.28);pointer-events:none}
+.cut-07{filter:grayscale(1) contrast(1.84) brightness(1.08) sepia(.3)}
+.cut-02{filter:contrast(1.55) saturate(.65) brightness(1.04)}
+.cut-10,.cut-17{width:auto;max-width:100%;margin-inline:auto;filter:contrast(1.68) saturate(.63) brightness(1.11)}
+.cut-10{mask-image:linear-gradient(90deg,transparent 2%,#000 16%,#000 97%,transparent)}
+.cut-17{mask-image:radial-gradient(ellipse 64% 66%,#000 61%,transparent 94%)}
+.cut-11{filter:grayscale(1) contrast(3.1) brightness(1.06) sepia(.35)}
+.change{position:absolute;font-size:.78em;bottom:-1.58em;left:0;right:0;opacity:0;color:var(--carmine);font-style:italic;transition:opacity .16s ease}
+.plate:focus-visible .change,.plate:hover .change{opacity:1}
+.pg .frontispiece h2{font-size:2.37em;word-spacing:.065em;letter-spacing:-.025em;line-height:1.07;overflow-wrap:anywhere;margin:.98em 0 .3em;font-style:italic;text-wrap:balance}
+.weekday{font-size:.88em;word-spacing:.10em;letter-spacing:.145em;text-transform:uppercase}
+.pg .back{min-height:40px;padding:0 .5em;color:var(--carmine);font-size:.94em;font-style:italic}
+.return{display:flex;align-items:center;justify-content:center;gap:.6em}
+.return::before,.return::after{content:"";width:1.45em;height:1px;background:var(--carmine);opacity:.7}
+/* Only the headpiece is visible. The user's full original reference stays unmodified. */
+.crown{background:url(art/griffins.png) center 9.17%/161.29% auto no-repeat;
+  width:81%;aspect-ratio:744/160;margin:1.9em auto 2.12em;mix-blend-mode:multiply;opacity:.94;pointer-events:none}
+.pg h2.chapter-number{word-spacing:.08em;text-transform:uppercase;letter-spacing:.083em;font-size:1.08em;margin-bottom:1.28em}
+.mobile-date,.mobile-cut,.chapter-sub{display:none}
+.write{
+  flex:1;position:relative;outline:none;caret-color:var(--carmine);overflow-wrap:anywhere;
+  font:400 1.13em/1.4 var(--roman);letter-spacing:.002em;text-align:justify;
+  white-space:pre-wrap;hyphens:auto;-webkit-hyphens:auto;min-height:12em;
+  color:#302519;text-shadow:.14px .16px .35px #33230e36;opacity:.94;
+}
+.write :is(p,div){margin:0}.write :is(p,div)+:is(p,div){text-indent:1.35em}
+.write.has-initial::first-letter{
+  float:left;font:400 3.67em/.99 "Journal Initials",var(--roman);text-transform:uppercase;
+  margin:.298em .112em -.22em 0;letter-spacing:0;text-shadow:none;
+}
+@media (prefers-reduced-motion:no-preference){
+  .write::highlight(journal-wet-ink){color:#1b120a;text-shadow:0 0 .55px #48290791}
+}
+.write.blank::after{content:"Begin writing…";position:absolute;inset:0 auto auto .18em;pointer-events:none;font-style:italic;color:#796748}
+.save-note{color:#655138;text-align:right;font-size:.78em;font-style:italic;min-height:1.4em;padding-top:.96em}
+.save-note.issue{color:#8c271a}
+[data-read].save-error .pg[data-right]:not(.paper) ol::before{content:"Could not save in this browser.";display:block;color:var(--carmine);font-size:.8em;text-align:center}
+.paper{cursor:text}
+.leaf{position:absolute;z-index:3;left:50%;top:0;width:50%;height:100%;transform-origin:0 50%;transform-style:preserve-3d}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.face.rear{transform:rotateY(180deg)}
+.face .pg{width:100%;height:100%}.leaf.bare .pg::before{display:none}
+.boards{position:absolute;inset:calc(-1*var(--e)) calc(-1*var(--e)) calc(-1*var(--e)) 0}
+.dim{position:absolute;inset:0;background:#14100b;opacity:0}
+@media (hover:hover) and (pointer:fine){
+  .pg li:hover .ed{opacity:1}.pg li:hover .go{padding-right:3em}.pg .go:hover .nm{color:var(--carmine)}.pg .back:hover{text-decoration:underline;text-underline-offset:.2em}
+}
+@media (hover:none){.pg .ed{opacity:1}.pg .go{padding-right:3em}}
+@media (prefers-reduced-motion:reduce){.pg .ed,.change{transition:none}}
+@media (max-width:860px) and (min-width:700px){
+  .pg,.pg[data-left]{padding-inline:1.95em}
+  .pg .frontispiece h2{font-size:2em}
+  .engraving{height:9em}.toc-title h2{font-size:1.43em}
+}
+@media (max-width:699px){
+  [data-read]{padding:10px 0 22px}
+  [data-spread]{--h:calc(100svh - 122px);width:calc(100vw - 32px);font-size:17px}
+  .pg{width:100%;padding:1.6em 7.7% 1.6em 8.4%;--corners:.52em}
+  .pg::before{inset:calc(-1*var(--e));border-radius:.65em}
+  .pg[data-left]{display:none}.leaf{left:0;width:100%}.face .pg[data-left]{display:flex}
+  .pg ol{padding:0;width:100%;font-size:1.1em}.pg .go,.pg li:hover .go,.pg li:focus-within .go{padding-right:0}
+  .pg li{height:44px}.pg .num{width:3.34em;padding-right:.52em}.pg .ed{position:static;flex:none;opacity:1;min-width:40px;text-align:right;padding:0 .1em}
+  .toc-title{height:4em;margin:0 0 .6em}.toc-title h2{font-size:1.41em}.botanical{width:1.75em;height:2.8em}
+  .pg.paper{padding-block:.7em;height:max(var(--h),25em)}
+  .manuscript{margin-top:0}
+  .crown,.paper .running:not(.mobile-date){display:none}
+  .mobile-date{display:flex;justify-content:space-between;align-items:center;font-size:.98em}
+  .pg .mobile-date i{word-spacing:.06em}
+  .pg .mobile-date .back{padding:0;min-height:44px}
+  .mobile-cut{display:block;width:min(78%,235px);margin:.8em auto 1.43em}
+  .mobile-cut .engraving{height:5.9em}.mobile-cut .change{font-size:.76em}
+  .pg h2.chapter-number{font-size:1.05em;margin-bottom:1.2em}
+  .chapter-sub{display:block;text-align:center;margin:-.55em 0 .95em;overflow-wrap:anywhere}
+  .write{font-size:clamp(18px,4.8vw,21px);text-align:left;line-height:1.43}
+  .write.has-initial::first-letter{font-size:3.56em;margin-top:.31em}
+}
+@media (forced-colors:active){
+  .pg::after,.pg::before{background:Canvas}
+  .manuscript,.lead,.write,.running,.pg ol,.pg h2,.pg .plate,.return,.weekday{mix-blend-mode:normal;color:CanvasText;text-shadow:none}
+}

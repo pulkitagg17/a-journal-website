@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#e8e1d1">
+<meta name="referrer" content="no-referrer">
+<title>My Journal</title>
+<link rel="icon" href="covers/12.jpg">
+<link rel="preload" href="fonts/libertinus.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<!-- The whole journal is one tall scroll: home, then the shelf, then the wheel of covers. -->
+<div id="journal" tabindex="0" aria-label="Journal, scrolls">
+<div class="track">
+<div class="stage" data-stage>
+<header class="running-nav">
+  <nav class="imprint" aria-label="Main">
+    <a href="#home" data-nav aria-current="location">
+      <span class="engraved" aria-hidden="true">
+        <img src="art/11.jpg" alt="" draggable="false">
+        <span class="ribbon"><img src="art/11.jpg" alt="" draggable="false"></span>
+      </span>
+      <span>Home</span>
+    </a>
+    <a href="#journals" data-nav>
+      <span class="engraved" aria-hidden="true">
+        <img src="art/08.jpg" alt="" draggable="false">
+        <span class="ribbon"><img src="art/08.jpg" alt="" draggable="false"></span>
+      </span>
+      <span>Journals</span>
+    </a>
+    <a href="#end" data-nav>
+      <span class="engraved" aria-hidden="true">
+        <img src="art/wing.png" alt="" draggable="false">
+        <span class="ribbon"><img src="art/wing.png" alt="" draggable="false"></span>
+      </span>
+      <span>End</span>
+    </a>
+  </nav>
+</header>
+
+  <h1 class="headline">
+      <span class="thin" data-word>A</span>
+      <span class="slot arch" data-word data-slot>
+        <img data-pic src="headline/221.jpg" alt="Minarets and a moon, from a blue and gold cover" style="width:109.4%;left:-4.8%;top:-112.7%">
+        <img data-pic src="headline/207.jpg" alt="Gilded roses, from a dark blue cover" style="width:127.9%;left:-14.3%;top:-47.4%">
+        <img data-pic src="headline/217.jpg" alt="Three people at tea, from a violet and gold cover" style="width:181.0%;left:-40.7%;top:-105.4%">
+      </span>
+      <i class="break"></i>
+      <span class="journal" data-journal>JOURNAL<span data-s aria-hidden="true">S</span></span>
+      <i class="break phone"></i>
+      <span class="thin" data-word>FOR</span>
+      <i class="break wide"></i>
+      <span class="slot land" data-word data-slot>
+        <img data-pic src="headline/222.jpg" alt="A dragon and an elephant, from a red cover" style="width:115.1%;left:-10.5%;top:-14.6%">
+        <img data-pic src="headline/224.jpg" alt="Birds in flight, from a pink cover" style="width:114.8%;left:-11.1%;top:-26.5%">
+        <img data-pic src="headline/220.jpg" alt="A lion under the moon, from a blue cover" style="width:109.7%;left:-7.9%;top:-27.4%">
+      </span>
+      <i class="break phone"></i>
+      <span class="typed" data-word>EVERY</span>
+      <i class="break"></i>
+      <span data-word>MOMENT</span>
+      <i class="break phone"></i>
+      <span class="slot oval" data-word data-slot>
+      <span class="upright">
+        <img data-pic src="headline/218.jpg" alt="A dragon, from a green cover" style="width:110.9%;left:-9.1%;top:-47.2%">
+        <img data-pic src="headline/139.jpg" alt="A bird and flowers, from a violet cover" style="width:157.6%;left:-55.5%;top:-2.8%">
+        <img data-pic src="headline/152.jpg" alt="A gilded medallion, from a dark green cover" style="width:116.8%;left:-6.1%;top:-55.7%">
+      </span>
+      </span>
+  </h1>
+  <div class="hint" data-hint>Scroll for the books</div>
+
+  <!-- app.js stands the twelve books here. -->
+  <div class="shelf" id="shelf" data-shelf></div>
+
+  <section class="end" id="end" data-end aria-label="End">
+    <div class="table" data-back>
+      <div class="scene" data-scene role="img" aria-label="All your book covers, standing in a slowly turning ring"><div class="ring" data-ring></div></div>
+      <p class="quote" data-quote>“new things are coming in!”</p>
+      <span class="peek" data-peek aria-hidden="true"></span>
+    </div>
+    <div class="pile" data-pile aria-hidden="true"><div class="ring" data-bag></div></div>
+  </section>
+
+  <section class="inside" data-inside aria-label="Inside the book">
+    <div data-read tabindex="-1" role="region"><div data-spread><div class="pg" data-left></div><div class="pg" data-right></div></div></div>
+  </section>
+</div>
+</div>
+</div>
+<noscript>My Journal needs JavaScript to open its books.</noscript>
+<script src="app.js"></script>
+</body>
+</html>
