@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design: guide card</title>
+<!-- A design preview only. The real journal runs behind the card, which lies on top and is not part of the site. -->
+<style>
+@font-face{font-family:"Journal Fell";src:url(../site/fonts/im-fell-english.woff2) format("woff2")}
+@font-face{font-family:"Journal Fell";src:url(../site/fonts/im-fell-english-italic.woff2) format("woff2");font-style:italic}
+html,body{margin:0;height:100%;overflow:hidden;background:#e8e1d1}
+iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.guide{
+  --ink:#281f14;--carmine:#7d3426;--strip:44px;
+  position:fixed;left:0;right:0;margin:auto;bottom:0;width:900px;box-sizing:border-box;filter:drop-shadow(0 0 1px #6742188c) drop-shadow(0 -2px 9px #30211340);color:var(--ink);
+  font:18px/1.4 "Journal Fell","Times New Roman",serif;
+}
+.paper{
+  padding:0 32px 2px;background:url(../site/art/paper.png) 78% 40%/2600px auto,#ecdbb8;box-shadow:inset 0 1px 1px #fff9;
+  clip-path:inset(0 round 5px 5px 0 0);transition:clip-path 520ms cubic-bezier(.32,.72,0,1);
+}
+.guide{
+  transform:translateY(calc(100% + 40px));transition:transform 520ms cubic-bezier(.32,.72,0,1);
+}
+.tucked .paper{clip-path:inset(0 calc(50% - 124px) round 5px 5px 0 0)}
+.guide.open{transform:none}
+.guide.tucked{transform:translateY(calc(100% - var(--strip)))}
+.guide.tucked:hover{transform:translateY(calc(100% - var(--strip) - 6px));transition-duration:200ms}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;margin:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:focus-visible{outline:1.5px solid var(--carmine);outline-offset:-4px;border-radius:2px}
+.title{display:block;width:100%;height:var(--strip);font-size:21px;font-style:italic;letter-spacing:.01em}
+.inside{border-top:3px double #51361e94;padding-top:9px;transition:visibility 0s}
+.tucked .inside{visibility:hidden;transition-delay:520ms}
+ol{list-style:none;margin:0;padding:0;display:flex;justify-content:space-between}
+li{display:flex;white-space:nowrap}
+li span{flex:none;padding-right:9px}
+.foot{display:flex;align-items:center;justify-content:space-between}
+.kept{margin:0;font-size:16px;font-style:italic;color:#4f3f2b}
+.begin{display:flex;align-items:center;justify-content:center;gap:12px;min-height:44px;color:var(--carmine);font-style:italic;font-size:19px}
+.begin::before,.begin::after{content:"";width:26px;height:1px;background:currentColor;opacity:.7}
+.phone{display:none}
+@media(hover:hover){.begin:hover u{text-decoration-color:currentColor}}.begin u{text-decoration-color:transparent;text-underline-offset:.2em}
+@media(max-width:930px){
+  .guide{left:16px;right:16px;width:auto;max-width:350px;--strip:40px}.paper{padding-inline:22px}
+  ol{display:block}li{padding:3px 0}li span{width:36px;box-sizing:border-box;text-align:right}
+  .foot{display:block;text-align:center;margin-top:7px;padding-top:7px;border-top:1px solid #51361e66}.begin{width:100%}
+}
+@media(hover:none),(max-width:699px){.phone{display:inline}.desk{display:none}}
+@media(prefers-reduced-motion:reduce){.guide,.paper{transition-duration:1ms}}
+</style></head>
+<body>
+<iframe src="http://localhost:4173/" title="My Journal"></iframe>
+<aside class="guide" aria-label="Guide">
+  <div class="paper">
+  <button class="title" aria-expanded="true">How to use this journal</button>
+  <div class="inside">
+    <ol>
+      <li><span>I.</span>Scroll down to reach the shelf.</li>
+      <li><span>II.</span><div><b class="desk" style="font-weight:400">Click</b><b class="phone" style="font-weight:400">Tap</b> a book. Each one is a month.</div></li>
+      <li><span>III.</span>Choose a date and begin writing.</li>
+    </ol>
+    <div class="foot"><p class="kept">Your words are saved as you write.</p>
+    <button class="begin"><u>Begin</u></button></div>
+  </div>
+  </div>
+</aside>
+<script>
+const card=document.querySelector('.guide'),title=card.querySelector('.title');
+const set=(open)=>{card.className='guide '+(open?'open':'tucked');title.setAttribute('aria-expanded',open)};
+setTimeout(()=>set(true),1200);
+title.onclick=()=>set(!card.classList.contains('open'));card.querySelector('.begin').onclick=()=>set(false);
+</script>
+</body></html>

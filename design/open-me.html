@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Design: the picture that opens</title>
+<!-- A design preview only. It opens the real journal and adds the idea on top while it runs. The site's files are not changed. -->
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#e8e1d1}iframe{position:absolute;inset:0;width:100%;height:100%;border:0}</style></head>
+<body><iframe src="../site/index.html" title="My Journal"></iframe>
+<template id="css"><style>
+.land{cursor:pointer;transform-origin:50% 100%;-webkit-tap-highlight-color:transparent}
+.land:focus-visible{outline:3px solid #7d3426;outline-offset:4px}
+.land{overflow:visible}
+.poster{position:absolute;inset:0;overflow:hidden;border-radius:inherit}
+/* A strip of old paper tape across the corner: a little see-through, torn at both ends, half on the picture and half on the page. */
+.openme{position:absolute;z-index:3;right:0;top:0;translate:31% 8%;rotate:36deg;filter:drop-shadow(0 1px 1.5px #30211366)}
+.openme b{display:block;padding:.34em 1.25em .42em;white-space:nowrap;color:#33261a;font:italic clamp(15px,1.45vw,21px)/1 "Journal Fell","Times New Roman",serif;letter-spacing:.015em;
+  background:linear-gradient(#fff6 0,#fff0 14%,#fff0 84%,#8a653029 100%),repeating-linear-gradient(90deg,#8a65300d 0 1px,#fff0 1px 4px),#e9d6a6eb;
+  clip-path:polygon(0 0,100% 0,98.4% 12%,100% 25%,98.2% 38%,99.8% 50%,98.3% 63%,100% 76%,98.5% 88%,100% 100%,0 100%,1.7% 88%,0 75%,1.8% 62%,.3% 50%,1.7% 37%,0 24%,1.6% 12%)}
+.openme{transition:opacity 160ms ease-out}
+.poster img{transition:opacity 400ms ease}
+/* While the card is open the picture has left its place in the headline. */
+.away .poster{visibility:hidden}.found .openme{opacity:0;visibility:hidden;transition:opacity 160ms ease-out,visibility 0s 160ms}
+.kept img{opacity:0!important}.kept img.this{opacity:1!important}
+.veil{position:absolute;inset:0;z-index:4;display:grid;place-items:center;visibility:hidden}
+.veil::before{content:"";position:absolute;inset:0;background:#e8e1d1;opacity:0;transition:opacity 380ms ease-out}
+.veil.on{visibility:visible}.veil.on:not(.going)::before{opacity:.86}
+.lift{position:relative;filter:drop-shadow(0 1px 1px #30211340) drop-shadow(0 18px 26px #30211347)}
+.leaflet{outline:none;box-sizing:border-box;width:min(404px,100vw - 40px);overflow:hidden;border-radius:10px;transform-origin:0 0;
+  background:url(art/paper.png) 78% 40%/2600px auto,#ecdbb8;font:400 clamp(17px,1.25vw,19px)/1.45 "Journal Fell","Times New Roman",Times,serif;color:#281f14;font-kerning:normal;font-variant-ligatures:common-ligatures}
+.plate_{position:relative;width:100%;aspect-ratio:142/66;overflow:hidden}
+.plate_ img{position:absolute;display:block;max-width:none;height:auto}
+/* Everything below repeats the writing page of the book: chapter heading, lettering, line spacing and the way back; the numerals stand as in its contents. */
+.words{padding:1.55em 1.6em .5em 1.5em}
+.leaflet h2{margin:0 0 1.05em;font-size:1.08em;font-weight:400;line-height:1.18;text-align:center;text-transform:uppercase;letter-spacing:.083em;word-spacing:.08em;text-wrap:balance}
+.entry{font-size:1.1em;line-height:1.4;letter-spacing:.002em;color:#302519;text-shadow:.14px .16px .35px #33230e36;opacity:.94}
+.entry{list-style:none;margin:0;padding:0}
+.entry li{display:flex;padding:.16em 0}.entry span{flex:none;width:1.95em;padding-right:.5em;box-sizing:border-box;text-align:right}
+.kept_{margin:.75em 0 0;text-align:center;font-style:italic;color:#4f3f2b}
+.leaflet button{display:flex;align-items:center;justify-content:center;gap:.6em;width:100%;min-height:46px;margin-top:.7em;background:none;border:0;padding:0;cursor:pointer;color:#7d3426;font:inherit;font-style:italic}
+.leaflet button::before,.leaflet button::after{content:"";width:1.45em;height:1px;background:currentColor;opacity:.7}
+.leaflet button:focus-visible{outline:1.5px solid #7d3426;outline-offset:-6px;border-radius:3px}
+@media(hover:hover){.leaflet button:hover{text-decoration:underline;text-underline-offset:.2em}}
+@media(max-width:699px){.openme{translate:27% 2%;rotate:32deg}.openme b{font-size:13px;padding:.24em .95em .32em}.words{padding-inline:5.5% 5%}.entry{font-size:1.07em}}
+</style></template>
+<template id="card"><div class="veil"><div class="lift"><div class="leaflet" tabindex="-1" role="dialog" aria-modal="true" aria-label="How to use this journal">
+  <div class="plate_"></div>
+  <div class="words"><h2>How to use this journal</h2>
+  <ol class="entry"><li><span>I.</span><div>Scroll down to reach the shelf.</div></li><li><span>II.</span><div><b style="font-weight:400" data-verb>Click</b> a book. Each one is a month.</div></li><li><span>III.</span><div>Choose a date and begin writing.</div></li></ol>
+  <p class="kept_">Your words are saved as you write.</p>
+  <button type="button">Begin</button></div></div></div></div></template>
+<script>
+const frame=document.querySelector('iframe');
+const start=()=>{
+  const d=frame.contentDocument,w=frame.contentWindow,pic=d.querySelector('.land'); if(!pic||pic.dataset.ready)return; pic.dataset.ready=1;
+  d.head.append(document.querySelector('#css').content.cloneNode(true)); d.querySelector('[data-stage]').append(document.querySelector('#card').content.cloneNode(true));
+  const poster=d.createElement('span');poster.className='poster';poster.append(...pic.querySelectorAll('img'));const tag=d.createElement('span');tag.className='openme';tag.innerHTML='<b>Open me</b>';pic.append(poster,tag);
+  pic.tabIndex=0;pic.setAttribute('role','button');pic.setAttribute('aria-label','Open me: how to use this journal');
+  const calm=w.matchMedia('(prefers-reduced-motion: reduce)'),veil=d.querySelector('.veil'),leaf=d.querySelector('.leaflet'),plate=d.querySelector('.plate_'),words=d.querySelector('.words'),journal=d.querySelector('#journal');
+  // Two hops, the second smaller, with a little squash on the ground. Then a rest. The first click ends it for good, and takes the tape away too. The picture itself can still be clicked.
+  let seen=false,on=false,timer;
+  const hop=()=>{ if(seen||calm.matches)return;
+    if(!on&&journal.scrollTop<20&&!pic.matches(':hover'))pic.animate([
+      {translate:'0 0',scale:'1 1',rotate:'0deg',easing:'ease-out'},{translate:'0 0',scale:'1.04 .93',offset:.12,easing:'cubic-bezier(.2,.7,.4,1)'},
+      {translate:'0 -24%',scale:'.98 1.03',rotate:'-2.5deg',offset:.32,easing:'cubic-bezier(.6,0,.8,.3)'},{translate:'0 0',scale:'1.05 .92',rotate:'0deg',offset:.5,easing:'cubic-bezier(.2,.7,.4,1)'},
+      {translate:'0 -10%',scale:'1 1.01',rotate:'1.5deg',offset:.68,easing:'cubic-bezier(.6,0,.8,.3)'},{translate:'0 0',scale:'1.02 .97',rotate:'0deg',offset:.84,easing:'ease-out'},{translate:'0 0',scale:'1 1'}],{duration:1050});
+    timer=setTimeout(hop,4200); };
+  timer=setTimeout(hop,1600);
+  // The card starts exactly on top of the picture, showing only its picture, and grows from there. The paper with the words
+  // unrolls from under it on the way. Closing plays the same path backwards, so the picture returns to its place in the line.
+  const path=()=>{ const a=pic.getBoundingClientRect(),b=leaf.getBoundingClientRect(),k=a.width/b.width,r=parseFloat(w.getComputedStyle(pic).borderTopLeftRadius)/k;
+    return {transform:`translate(${a.x-b.x}px,${a.y-b.y}px) scale(${k})`,clipPath:`inset(0 0 ${b.height-plate.offsetHeight}px 0 round ${r}px)`}; };
+  const whole={transform:'translate(0px,0px) scale(1)',clipPath:'inset(0 0 0px 0 round 10px)'};
+  let move=null;
+  const open=()=>{ if(on||move)return;on=seen=true;clearTimeout(timer);pic.getAnimations().forEach(a=>a.cancel());
+    d.querySelector('[data-verb]').textContent=w.innerWidth<700||!w.matchMedia('(any-hover: hover)').matches?'Tap':'Click';
+    // Whichever picture is showing at this moment goes with it.
+    const now=[...poster.querySelectorAll('img')].filter(x=>x.style.opacity==='1').sort((x,y)=>(+y.style.zIndex||0)-(+x.style.zIndex||0))[0];
+    poster.querySelectorAll('img').forEach(x=>x.classList.toggle('this',x===now));poster.classList.add('kept');
+    const twin=now.cloneNode();twin.removeAttribute('data-pic');twin.style.opacity=1;twin.alt='';plate.replaceChildren(twin);
+    veil.classList.add('on');
+    if(calm.matches)leaf.animate([{opacity:0},{opacity:1}],{duration:200});
+    else{ leaf.animate([path(),whole],{duration:560,easing:'cubic-bezier(.32,.72,0,1)'}); words.animate([{opacity:0},{opacity:1}],{duration:260,delay:180,easing:'ease-out',fill:'backwards'}); }
+    pic.classList.add('away','found');pic.setAttribute('aria-label','How to use this journal');leaf.focus({preventScroll:true}); };
+  const close=async(then)=>{ if(!on||move)return;veil.classList.add('going');
+    move=calm.matches?leaf.animate([{opacity:1},{opacity:0}],{duration:160,fill:'forwards'}):leaf.animate([whole,path()],{duration:380,easing:'cubic-bezier(.32,.72,0,1)',fill:'forwards'});
+    if(!calm.matches)words.animate([{opacity:1},{opacity:0}],{duration:140,fill:'forwards'});
+    await move.finished;pic.classList.remove('away');veil.classList.remove('on','going');[leaf,words].forEach(x=>x.getAnimations().forEach(a=>a.cancel()));
+    on=false;move=null;pic.focus({preventScroll:true});setTimeout(()=>{if(!on)poster.classList.remove('kept')},500);if(then)then(); };
+  pic.addEventListener('click',open);pic.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}});
+  veil.addEventListener('click',e=>{if(!leaf.contains(e.target))close()});d.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+  veil.addEventListener('wheel',e=>e.preventDefault(),{passive:false});veil.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
+  leaf.querySelector('button').addEventListener('click',()=>close(()=>d.querySelector('[href="#journals"]').click()));
+};
+frame.addEventListener('load',start);if(frame.contentDocument?.readyState==='complete')start();
+</script></body></html>
