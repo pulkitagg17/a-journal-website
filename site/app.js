@@ -121,11 +121,11 @@
   const wrap = (a) => a - 360 * Math.round(a / 360);
   const wheel = (f, dt = 0) => {
     wanted = f; if (!fins.length) build();
-    if (solid !== false) {   // the pile gives way to the same twelve books, now solid, in the same place
-      ring.style.visibility = 'hidden'; pile.style.visibility = f > .05 || calm.matches ? 'hidden' : 'inherit'; quote.style.opacity = part(f, .75, 1);
+    if (solid !== false) {   // the pile is already made of the solid books, so it simply opens
+      ring.style.visibility = 'hidden'; pile.style.visibility = 'hidden'; quote.style.opacity = part(f, .75, 1);
       if (!solid) return;
-      glass.style.visibility = f > 0 ? 'visible' : 'hidden'; glass.style.opacity = calm.matches ? 1 : part(f, 0, .05); fanned = f;
-      if (f > 0) { solid.frame({ f, spin, dt, over: held, calm: calm.matches }); pulse(dt); } return;
+      glass.style.visibility = calm.matches && f <= 0 ? 'hidden' : 'visible'; glass.style.opacity = 1; fanned = f;
+      if (f > 0 || !calm.matches) { solid.frame({ f, spin, dt, over: held, calm: calm.matches }); pulse(dt); } return;
     }
     const wide = w3.R * mix(.16, 1, ease(f)), big = mix(1.75, 1, ease(f)), open = mix(.035, 1, ease(f)), whole = f > .999, moved = fanned !== f, turnBy = wrap(spin) * ease(f); fanned = f;
     ring.style.transform = 'translateY(' + ((1 - ease(f)) * (g.V * .54 - w3.y)).toFixed(1) + 'px) rotateX(' + -w3.tilt + 'deg) rotateY(' + turnBy.toFixed(3) + 'deg)';
@@ -164,6 +164,14 @@
     else { const u = Math.min(12, (c - knock) / stride), k = Math.min(11, Math.floor(u)), a = reach[k], b = k < 11 ? reach[k + 1] : g.W, q = u - k; edge = mix(a, b, u >= 12 ? 1 : q * q * (3 - 2 * q)); if (u < 12) kick = Math.sin(Math.PI * clamp(q / .45)) * (1 - clamp(q / .45)); }
     const slide = edge - g.W - kick * (g.small ? 5 : 12);
     word.style.opacity = c > 0 ? 1 - ease(part(edge, g.W * .25, g.W * .75)) : 1; lines.forEach((l) => { l.style.opacity = part(shown, .28, .36) * .7 * (c > 0 ? 1 - part(edge, g.W * .55, g.W * .95) : 1); });
+    if (solid !== false) {   // solid books: they take over from the shelf's pictures in place, before the first one jumps
+      ring.style.visibility = pile.style.visibility = 'hidden'; const there = part(c, 0, knock * .9), u = books12.map((b, k) => clamp((c - knock - k * stride) / (stride * 2.2)));
+      books12.forEach((b, k) => { const x = spots[b.i]; x.style.opacity = 1; books[b.i].style.opacity = there === 1 ? 0 : 1; if (c > 0) shades[b.i].style.opacity = .8 * (1 - part(u[k], 0, .3)); });
+      if (!solid) return tab();
+      glass.style.visibility = c > 0 ? 'visible' : 'hidden'; glass.style.opacity = there;
+      if (c > 0) solid.frame({ f: 0, spin, dt: 0, over: -1, calm: false, gather: { from: books12, u, h: g.h, x: Math.min(0, slide + g.W / 2 - w3.h * (g.small ? 1.3 : 2)), y: c < 1 ? kick * .5 : 0 } });
+      tab(); return;
+    }
     const big = 1.75, home = Math.min(0, slide + g.W - w3.w * big * .75 - g.W / 2), low = g.V * .54 - w3.y;
     books12.forEach((b, k) => {
       const u = clamp((c - knock - k * stride) / (stride * 2.2)), on = c > 0 && c >= knock + k * stride; spots[b.i].style.opacity = on ? 0 : 1; b.n.style.visibility = on ? 'inherit' : 'hidden'; if (!on) return;
@@ -676,8 +684,9 @@
       if (pos > REST && was < 6) pos = Math.min(pos, Math.max(was, REST) + dt * .00085); if (pos < was && was > REST) pos = Math.max(pos, was - dt * .0024);
       if (was <= REST && pos > REST && turn.some((b) => b.o > .01)) pos = REST;   // an open book closes first
     }
-    if (solid !== false && !(solid && solid.ready()) && pos > 4.85) {   // the collected pile waits for the last covers to arrive, though not for ever
-      pos = 4.85; patience += dt; if (patience > 9000) flat();
+    const wait = solid === false ? 9 : !calm.matches && !(solid && fins.length && solid.dressed()) ? 2.6 : !(solid && solid.ready()) ? 4.85 : 9;
+    if (pos > wait) {   // the shelf waits for its solid books, the pile for the last covers, though not for ever
+      pos = wait; patience += dt; if (patience > 9000) flat();
     }
     const p = clamp(pos / 2), c = pos > 4.798 ? 1 : part(pos, 2.6, 4.8), f = pos > 5.997 ? 1 : part(pos, 4.9, 6);
     if (bound >= 0 && !trip && pos === goal) bound = -1;   // arrived: the bookmark follows the scroll again
@@ -686,7 +695,7 @@
     if (pos > 1.2 && !fins.length) build();
     if (pos > .4) solidify();
     if (solid && fins.length && !seenOnce) {   // everything is loaded, and drawn once unseen, before it is needed
-      if (!solid.ready()) solid.prepare(spin, trip ? 1 : 2); else { seenOnce = true; if (f <= 0) solid.frame({ f: 1, spin, dt: 0, over: -1, calm: calm.matches }); }
+      if (!solid.ready()) solid.prepare(spin, trip ? 1 : 2); else { seenOnce = true; if (c <= 0) solid.frame({ f: 1, spin, dt: 0, over: -1, calm: calm.matches }); }
     }
     if (c > 0) {
       const calmly = calm.matches || over >= 0 || (grab && grab.on) ? 0 : 7, s = Math.min(.05, dt / 1000);   // 7 degrees a second; it waits while you look

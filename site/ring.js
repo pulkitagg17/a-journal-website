@@ -74,7 +74,7 @@ const CLOTH_F = `
 vec3 cloth = vCloth.rgb; float seed = vCloth.a, X = vP.x / vDim.x + .5, tz = vP.z / vDim.z, away = vO.z < 0. ? 1. - X : X; vec2 uv = vec2( away, .5 - vP.y );
 vec2 where = vPart > .5 && vPart < 1.5 ? vec2( vP.z, vP.y ) : vP.xy;
 vec4 g1 = texture2D( grain, where * 1.3 + seed * 7. ), g2 = texture2D( grain, where * 7. + seed * 3. );
-vec2 ux = dFdx( uv ), uy = dFdy( uv ), wx = dFdx( where ), wy = dFdy( where ); float weave = 1. - smoothstep( .28, .46, max( length( wx ), length( wy ) ) * 224. );   // threads show only where the screen can hold them
+vec2 ux = dFdx( uv ), uy = dFdy( uv ), wx = dFdx( where ), wy = dFdy( where ); float weave = 1. - smoothstep( .28, .46, max( length( wx ), length( wy ) ) * 224. ); weave *= mix( .3, 1., smoothstep( .2, .34, max( length( wx ), length( wy ) ) * 224. ) );   // threads show only where the screen can hold them
 float leather = step( .62, fract( seed * 5.3 ) );
 vec3 col = cloth * ( .86 + .28 * g1.r ) * ( 1. + ( g2.a - .5 ) * .34 * weave ); rough = mix( .88, .66, leather ) + ( g1.g - .5 ) * .22;
 if ( vPart < .5 ) {   // the boards wear the original artwork
@@ -207,6 +207,22 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
   const angle = (i, open) => -38 + (i - count / 2) * 360 / count * open;
   const pos = new T.Vector3(), quat = new T.Quaternion(), eu = new T.Euler(0, 0, 0, 'YXZ'), sc = new T.Vector3(), eye = new T.Vector3(), un = new T.Matrix4(), ray = new T.Ray(), hit = new T.Vector3(), box = new T.Box3(), look = new T.Vector2(), aim = new T.Raycaster();
 
+  // One book on its way from the shelf to the pile. m is its place in the pile and becomes its place in the air.
+  // On the shelf it is seen square on, as the page draws it; the leaning of the picture (skew) lets go as it leaves.
+  const home = new T.Matrix4(), skew = new T.Matrix4(), p1 = new T.Vector3(), q0 = new T.Quaternion(), q1 = new T.Quaternion(), qz = new T.Quaternion(), s1 = new T.Vector3(), s2 = new T.Vector3(), UP = new T.Vector3(0, 1, 0), OUT = new T.Vector3(0, 0, 1);
+  const carry = (m, b, u, { x, y, h }) => {
+    home.multiplyMatrices(group.matrixWorld, m).decompose(p1, q1, s1); p1.x += x; p1.y += y;
+    const e = ease(u), hop = Math.sin(Math.PI * u), a = -(b.lean * (1 - e) + hop * 7) * RAD, fx = (b.lean < 0 ? -b.t : b.t) / 2, fy = -b.tall / 2, c = Math.cos(a), s = Math.sin(a), k = 1 - e;
+    const x0 = b.x + (fx - fx * c + fy * s), y0 = -b.y + (fy - fx * s - fy * c);
+    s2.set(0, 0, 1).applyQuaternion(q1); const out = Math.sin(Math.PI * Math.pow(u, .85)) * h;   // it swings out in front of the pile, and comes to rest against its face
+    p1.set(mix(x0, p1.x, e) + s2.x * out * .45, mix(y0, p1.y, e) + hop * h * .2, mix(-b.w / 2, p1.z, e) + s2.z * out * .62);
+    q0.setFromAxisAngle(UP, Math.PI / 2).slerp(q1, e).premultiply(qz.setFromAxisAngle(OUT, a)); s1.setScalar(mix(b.tall, s1.x, e));
+    skew.set(1, 0, -x0 / L.P * k, 0, 0, 1, -y0 / L.P * k, 0, 0, 0, 1, 0, 0, 0, 0, 1);
+    // Scaled towards the eye it looks no different, but it is nearer than the pile and the shelf, so it passes in front of both.
+    const near = 1 - .42 * ease(part(u, 0, .16)) * (1 - ease(part(u, .5, .92)));
+    m.compose(p1, q0, s1).premultiply(skew).premultiply(skew.set(near, 0, 0, 0, 0, near, 0, 0, 0, 0, near, L.P * (1 - near), 0, 0, 0, 1)).premultiply(home.copy(group.matrixWorld).invert());
+  };
+
   const self = ring = {
     gl, scene, camera, group, slots, count, uniforms, layout: null, quality: 1,
     // L: W and V are the stage, y the height of the ring's centre, P the distance of the eye. One unit is one CSS pixel, as in the page.
@@ -219,14 +235,25 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
     },
     // True once every book that will be seen first has its picture.
     ready() { return !!L && slots.every((q) => q.now && (q.now.ready || q.now.lost)); },
-    prepare(spin, n = 2) { if (!L) return; slots.forEach((q) => { if (!q.now) q.now = get(coverOf(q, angle(q.i, 1), spin)); }); hand(n); },
+    // True once the twelve month books can be drawn: all that collecting them needs.
+    dressed() { return !!L && slots.every((q) => q.now && (q.month < 0 || q.now.ready || q.now.lost)); },
+    prepare(spin, n = 2) { if (!L) return; [...slots].sort((a, b) => (a.month < 0) - (b.month < 0)).forEach((q) => { if (!q.now) q.now = get(coverOf(q, angle(q.i, 1), spin)); }); hand(n); },
     // f: how far the ring has opened, spin: degrees turned, over: the book being looked at.
-    frame({ f, spin, dt, over, calm }) {
-      const e = ease(f), open = mix(.035, 1, e), wide = L.R * mix(.16, 1, e), big = mix(1.75, 1, e), turn = turnOf(spin) * e, s = Math.min(.033, dt), H = L.h * big;
+    // gather: while the shelf is being collected, where each book stood (from), how far it has come (u), and where the pile is (x, y).
+    frame({ f, spin, dt, over, calm, gather }) {
+      const e = ease(f), open = mix(.035, 1, e), wide = L.R * mix(.16, 1, e), big = mix(1.5, 1, e), turn = turnOf(spin) * e, s = Math.min(.033, dt), H = L.h * big;
       if (!calm) clock += s; const speed = s > 0 ? clamp((spin - was) / Math.max(dt, .001), -400, 400) : 0; was = spin; whirl += (speed - whirl) * (1 - Math.exp(-s * 5)); const drag = whirl - air; air += (whirl - air) * (1 - Math.exp(-s * 2.2));
       group.position.y = -(1 - e) * (L.V * .54 - L.y); group.rotation.x = L.tilt * RAD; group.updateMatrixWorld(); eye.set(0, 0, L.P); group.worldToLocal(eye); hand(2);
       // A held book rises on a damped spring; its neighbours read the same spring, so they part and close with it.
       slots.forEach((q) => { const want = q.i === over && f >= 1 ? 1 : 0; if (calm) { q.lift = want; q.liftV = 0; } else { q.liftV += (52 * (want - q.lift) - 13.5 * q.liftV) * s; q.lift += q.liftV * s; if (!want && Math.abs(q.lift) < .0004 && Math.abs(q.liftV) < .002) q.lift = q.liftV = 0; } });
+      // Closed, the books are packed face to face, each taking the room its own thickness needs. Opening the ring
+      // makes that room by itself, so the packing lets go exactly as fast as the angle between two books grows.
+      const come = ease(part(e, .22, .85)), loose = part(e, 0, .2), step = 360 / count * open, inner = wide - .38 * H; let px = 0, pz = 0;
+      slots.forEach((q) => { const m = q.month >= 0 ? months[line[11 - q.month]] : null; q.girth = m ? m.thick / m.tall * H * mix(.95, 1.04, part(m.tall, .87, 1)) : q.thick * H * q.size * come; });
+      if (f < 1) {
+        slots.forEach((q, i) => { q.px = px; q.pz = pz; const o = slots[i + 1]; if (!o) return; const need = Math.max(0, (q.girth + o.girth) * .535 - step * RAD * inner), n = (angle(i + .5, open) + turn) * RAD; px -= Math.sin(n) * need; pz -= Math.cos(n) * need; });
+        const mid = slots[Math.round((count - every) / 2)]; px = mid.px; pz = mid.pz; slots.forEach((q) => { q.px -= px; q.pz -= pz; });
+      } else slots.forEach((q) => { q.px = q.pz = 0; });
       const up = slots.filter((q) => q.lift > .001);
       slots.forEach((q) => {
         const own = angle(q.i, open), full = angle(q.i, 1); let part_ = 0;
@@ -239,12 +266,12 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
           if (q.next && q.next.ready && (q.next.id === c || q.fade > 0)) { q.fade = Math.min(1, q.fade + s / (Math.abs(speed) > 30 ? .22 : .9)); if (q.fade === 1) { const old = q.now; q.now = q.next; q.next = null; q.fade = 0; free(old); } }
         }
         const a = q.now, b = q.next, k = q.next ? ease(q.fade) : 0, ratio = mix(a.ratio, b ? b.ratio : a.ratio, k), shapeW = Math.min(ratio, .8), hk = shapeW / ratio, month = q.month >= 0, mon = month ? months[line[11 - q.month]] : null;
-        const grown = month ? 1 : part(f, 0, .12), tall_ = q.size * hk * (mon ? mix(1, mix(.95, 1.04, part(mon.tall, .87, 1)), e) : 1), w = (month ? mix(260 / 364, shapeW, e) : shapeW), t = Math.max(.004, (mon ? mon.thick / mon.tall : q.thick) * mix(.12, 1, e * e) * grown);
+        const grown = month ? 1 : Math.max(.001, come), tall_ = q.size * hk * (mon ? mix(.95, 1.04, part(mon.tall, .87, 1)) : 1) * grown, w = shapeW, t = mon ? mon.thick / mon.tall : q.thick;   // the others grow whole between the twelve, never flat
         // Floating: slow wandering targets, never two alike, followed by a spring that is lazier for heavier books.
         const heavy = .75 + (mon ? .5 : (q.thick - .13) / .12) * .6, stiff = 9 / heavy, damp = 3.4 / Math.sqrt(heavy), lean = clamp(drag * .035, -7, 7), aims = [.02, 1.3, 1.5, 1.2];
         for (let j = 0; j < 4; j++) { const [w1, p1, w2, p2] = q.beat[j], goal = calm ? 0 : e * (1 - .7 * q.lift) * aims[j] * (Math.sin(clock * w1 / heavy + p1) * .68 + Math.sin(clock * w2 / heavy * .53 + p2) * .42) + (j === 3 ? -lean : j === 2 ? lean * .3 : 0); if (calm) { q.p[j] = 0; q.v[j] = 0; } else { q.v[j] += (stiff * (goal - q.p[j]) - damp * q.v[j]) * s; q.p[j] += q.v[j] * s; } }
-        const phi = own + turn + part_, at_ = phi * RAD, r = wide + e * q.reach * L.R, size = H * tall_, y = e * q.rise * L.h + q.p[0] * size * 1; let yaw = phi + e * q.twist + (q.flip ? 180 : 0) + q.p[1];
-        pos.set(Math.cos(at_) * r, y, -Math.sin(at_) * r); sc.setScalar(size); eu.set(q.p[2] * RAD, yaw * RAD, q.p[3] * RAD); q.rest.compose(pos, quat.setFromEuler(eu), sc);
+        const phi = own + turn + part_, at_ = phi * RAD, r = wide + e * q.reach * L.R, size = H * tall_, y = e * q.rise * L.h + q.p[0] * size * loose + (1 - e) * (size - H) / 2; let yaw = phi + ease(part(e, .35, 1)) * q.twist + (q.flip ? 180 : 0) + q.p[1] * loose;
+        pos.set(Math.cos(at_) * r + q.px, y, -Math.sin(at_) * r + q.pz); sc.setScalar(size); eu.set(q.p[2] * loose * RAD, yaw * RAD, q.p[3] * loose * RAD); q.rest.compose(pos, quat.setFromEuler(eu), sc);
         if (q.lift > 0) {
           const dx = eye.x - pos.x, dy = eye.y - pos.y, dz = eye.z - pos.z, len = Math.hypot(dx, dy, dz), face = Math.atan2(dx, dz) / RAD;
           if (q.lift < .04 || !q.held) { let d = turnOf(face - yaw); if (!month) d -= 180 * Math.round(d / 180); q.held = 1; q.to = Math.sign(d || 1) * Math.max(0, Math.abs(d) - 17); }
@@ -254,10 +281,12 @@ export const makeRing = async ({ canvas, months, others, data, small, font, back
           pos.x += -Math.cos(at_) * slide + dx / len * L.R * .1 * front * q.lift; pos.z += Math.sin(at_) * slide + dz / len * L.R * .1 * front * q.lift; pos.y += L.h * mix(.24, .14 + .3 * clamp(near), side) * q.lift;
           const swing = ease(clamp((q.lift - mix(.1, .5, side)) / mix(.9, .5, side))) * q.to; eu.set((q.p[2] - 7 * q.lift) * RAD, (yaw + swing) * RAD, q.p[3] * RAD);
         } else q.held = 0;
-        q.m.compose(pos, quat.setFromEuler(eu), sc); q.m.toArray(where.array, q.i * 16); q.w = w; q.t = t;
+        q.m.compose(pos, quat.setFromEuler(eu), sc); let landed = 1;
+        if (gather && month) { const u = gather.u[11 - q.month]; landed = part(u, .55, 1); carry(q.m, gather.from[11 - q.month], u, gather); pos.x += gather.x; }
+        q.m.toArray(where.array, q.i * 16); q.w = w; q.t = t;
         dim.setXYZ(q.i, w, 1, t); pics.setXYZW(q.i, a.layer, b ? b.layer : a.layer, k, month ? line[11 - q.month] : -1); const c1 = a.cloth, c2 = b ? b.cloth : c1; cloth.setXYZW(q.i, mix(c1.r, c2.r, k), mix(c1.g, c2.g, k), mix(c1.b, c2.b, k), q.seed); mood.setXYZ(q.i, q.lift, q.flip ? -1 : 1, 0);
         // Its shade on the air below, thrown a little to the right by the lamp on the left.
-        const floor = -L.h * .82, high = pos.y - size / 2 - floor, blur = L.h * .05 + Math.max(0, high) * .34; sizeA.setXYZW(q.i, w * size / 2, t * size / 2 + L.h * .012, blur, .62 * e * e * (1 + .35 * q.lift) / (1 + Math.max(0, high) / L.h * 1.3));
+        const floor = -L.h * mix(1, .82, e), high = pos.y - size / 2 - floor, blur = L.h * .05 + Math.max(0, high) * .34; sizeA.setXYZW(q.i, w * size / 2, t * size / 2 + L.h * .012, blur, .62 * landed * grown * mix(.5, 1, e * e) * (1 + .35 * q.lift) / (1 + Math.max(0, high) / L.h * 1.3));
         pos.x += high * .16; pos.z -= high * .1; pos.y = floor; eu.set(0, eu.y, 0); un.compose(pos, quat.setFromEuler(eu), sc.set(1, 1, 1)); pools.setMatrixAt(q.i, un);
       });
       [dim, pics, cloth, mood, where, sizeA, pools.instanceMatrix].forEach((x) => { x.needsUpdate = true; }); gl.render(scene, camera);
