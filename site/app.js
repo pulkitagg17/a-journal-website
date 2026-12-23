@@ -1,4 +1,5 @@
-// My Journal. Twelve books for the months, a chapter for every date, everything kept in this browser.
+// My Journal. Twelve books for the months, a chapter for every date, everything kept in this browser
+// and, when the journal is opened with its starter, as files on this Mac.
 (() => {
   // thick and tall are shares of the shelf height, lean is in degrees, photo is the cover scan in pixels.
   // tone and cloth colour the label; numeral is the centre (x%, y%) and size of the volume number on the cover.
@@ -216,9 +217,9 @@
     '17':'art/17.jpg'
   })[n];
   const botanical = n => '<img class="botanical" alt="" src="' + artPath(n) + '">';
-  const notes = books.map(() => ({ names: {}, text: {}, raw: {}, pictures: {}, opened: false }));
+  const notes = books.map(() => ({ names: {}, text: {}, raw: {}, pictures: {}, rev: {}, dirty: {}, opened: false }));
   const localKey = (i, d) => 'journal.plates.v1.' + year + '.' + (i + 1) + '.' + d;
-  let view = null, busy = false, wide = null, wasY = '', failed = false, kept = false;
+  let view = null, busy = false, wide = null, wasY = '', failed = false, kept = false, composing = false;
   const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
   const roman = (n) => 'X'.repeat(Math.floor(n / 10)) + ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'][n % 10];
   const called = (i, d) => notes[i].names[d] || d + ' ' + MONTHS[i];
@@ -244,15 +245,20 @@
     root.childNodes.forEach(visit);
     return value;
   };
-  // Every date keeps its own record in this browser: name, writing and picture.
+  // Every date keeps its own record in this browser's storage: name, writing and picture. No account, no cloud.
+  // That is all the journal needs. If its starter is running, each record is copied to a file on this Mac as well. ok marks a record that is safely in its file; rev is the version of that file.
+  const take = (n,d,data) => {
+    delete n.names[d]; delete n.text[d]; delete n.raw[d]; delete n.pictures[d];
+    if (typeof data.name === 'string' && data.name) n.names[d] = data.name.slice(0,60);
+    if (typeof data.body === 'string' && data.body) { n.text[d] = blocks(data.body); n.raw[d] = data.body; }
+    if (Number.isInteger(data.art) && cuts[data.art]) n.pictures[d] = data.art;
+  };
   const recall = (i,d) => {
     const n = notes[i];
     try {
       const data = JSON.parse(localStorage.getItem(localKey(i,d)) || 'null') || {};
-      delete n.names[d]; delete n.text[d]; delete n.raw[d]; delete n.pictures[d];
-      if (typeof data.name === 'string') n.names[d] = data.name.slice(0,60);
-      if (typeof data.body === 'string' && data.body) { n.text[d] = blocks(data.body); n.raw[d] = data.body; }
-      if (Number.isInteger(data.art) && cuts[data.art]) n.pictures[d] = data.art;
+      take(n,d,data); n.rev[d] = data.rev;
+      if (data.ok || data.body === undefined) delete n.dirty[d]; else n.dirty[d] = 1;
     } catch { failed = true; }
   };
   const loadMonth = i => {
@@ -263,23 +269,71 @@
       recall(i,d);
     }
   };
-  const remember = (i,d) => {
-    const n = notes[i], body = n.raw[d] || '';
+  const filled = (n,d) => !!(n.names[d] || n.raw[d] || n.pictures[d] != null);
+  const keep = (i,d) => {
+    const n = notes[i], dirty = !!n.dirty[d];
     try {
-      const data = {name:n.names[d],body,art:n.pictures[d]};
-      if (!data.name && !data.body && data.art == null) localStorage.removeItem(localKey(i,d));
-      else localStorage.setItem(localKey(i,d), JSON.stringify(data));
+      if (!filled(n,d) && !(dirty && n.rev[d])) localStorage.removeItem(localKey(i,d));
+      else localStorage.setItem(localKey(i,d), JSON.stringify({name:n.names[d],body:n.raw[d] || '',art:n.pictures[d],rev:n.rev[d],ok:dirty ? undefined : 1}));
       failed = false;
       if (!kept) { kept = true; navigator.storage?.persist?.().catch(() => {}); }   // ask the browser not to clear the journal by itself
     } catch { failed = true; }
-    const status = pr.querySelector('.save-note');
-    if (status) {
-      const message = failed ? 'Couldn’t save here. Copy your text before closing.' : 'Saved in this browser';
-      if (status.textContent !== message) status.textContent = message;
-      status.classList.toggle('issue', failed);
-    }
-    read.classList.toggle('save-error', failed);
   };
+  const tell = () => {
+    const bad = lost || (failed && !mac), status = pr.querySelector('.save-note');
+    const message = failed && (lost || !mac) ? 'Couldn’t save here. Copy your text before closing.' : lost ? 'Saved in this browser only. Open the journal again with its starter.' : mac ? 'Saved on this Mac' : 'Saved in this browser';
+    if (status) { if (status.textContent !== message) status.textContent = message; status.classList.toggle('issue', bad); }
+    read.classList.toggle('save-error', failed && (lost || !mac));
+  };
+  const remember = (i,d) => {
+    const n = notes[i];
+    n.dirty[d] = (n.dirty[d] || 0) + 1; keep(i,d);
+    if (mac) { clearTimeout(waiting[i + '.' + d]); waiting[i + '.' + d] = setTimeout(send, 400, i, d); }
+    if (!mac || lost || failed) tell();
+  };
+  // Files on this Mac. mac: the starter answers. lost: it did, and then stopped.
+  let mac = false, lost = false, again = 0;
+  const waiting = {}, sending = {};
+  const send = async (i,d) => {
+    const n = notes[i], k = i + '.' + d; clearTimeout(waiting[k]);
+    if (sending[k] || !n.dirty[d]) return;
+    sending[k] = true; const version = n.dirty[d];
+    try {
+      const body = JSON.stringify({name:n.names[d],body:n.raw[d] || '',art:n.pictures[d],base:n.rev[d]});
+      const day = year + '-' + String(i + 1).padStart(2,'0') + '-' + String(d).padStart(2,'0');
+      const res = await fetch('api/entries/' + day, {method:'PUT',headers:{'Content-Type':'application/json'},body,keepalive:body.length < 15000});
+      if (!res.ok) throw new Error('not saved');
+      n.rev[d] = (await res.json()).rev || undefined; lost = false;
+      if (n.dirty[d] === version) delete n.dirty[d];
+      keep(i,d); sending[k] = false;
+      if (n.dirty[d]) send(i,d); else if (view && view.i === i && (!view.d || view.d === d)) tell();
+    } catch { sending[k] = false; lost = true; tell(); clearTimeout(again); again = setTimeout(pull, 5000); }
+  };
+  // Bring in what the files hold. Anything written here that has not reached its file yet goes there first.
+  const pull = async () => {
+    if (!/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) return;   // anywhere else, this browser's own storage is the journal
+    let files;
+    try { const res = await fetch('api/entries/' + year), data = res.ok && await res.json(); if (!data || !data.journal) throw new Error('no starter'); files = data.entries; }
+    catch { if (mac) { lost = true; tell(); clearTimeout(again); again = setTimeout(pull, 5000); } return; }
+    mac = true; if (lost) { lost = false; tell(); }
+    const none = !Object.keys(files).length;
+    for (let i = 0; i < 12; i++) {
+      loadMonth(i); const n = notes[i]; let changed = false;
+      for (let d = 1; d <= new Date(year,i+1,0).getDate(); d++) {
+        const file = files[year + '-' + String(i + 1).padStart(2,'0') + '-' + String(d).padStart(2,'0')];
+        if (file?.unreadable || sending[i + '.' + d]) continue;
+        // The whole year's folder is gone but the entries are still here: write them out again.
+        if (none && !n.dirty[d] && filled(n,d)) { n.dirty[d] = 1; n.rev[d] = undefined; }
+        if (n.dirty[d]) { send(i,d); continue; }
+        if (file ? file.rev === n.rev[d] : !filled(n,d)) continue;
+        const open = view && view.i === i && view.d === d; if (open && busy) continue;
+        take(n,d,file || {}); n.rev[d] = file?.rev; keep(i,d); changed = true;
+        if (open) fill();
+      }
+      if (changed && view && view.i === i && !view.d && !busy && !inside.querySelector('input.nm')) fill();
+    }
+  };
+  pull(); document.addEventListener('visibilitychange', () => { if (!document.hidden) pull(); });
   const row = (i,d) => '<li data-ch="' + d + '"><button type="button" class="go"><span class="num">' + roman(d) + '.</span><span class="nm">' + esc(called(i,d)) + '</span>' + (notes[i].text[d] ? '<span class="signed" aria-label="Written">⁕</span>' : '') + '</button><button type="button" class="ed" aria-label="Edit the name of chapter ' + roman(d) + '">Edit</button></li>';
   const rows = (i,a,b) => { let o = ''; for (let d=a; d<=b; d++) o+=row(i,d); return '<ol>' + o + '</ol>'; };
   const headed = (i,t,second) => '<div class="toc-title">' + botanical(second?15:13) + '<h2>' + t + '</h2>' + botanical(second?16:14) + '</div>';
@@ -310,7 +364,7 @@
       (notes[i].names[d] ? '<i class="chapter-sub">' + esc(called(i,d)) + '</i>' : '') +
       '<div class="write" contenteditable="true" role="textbox" aria-multiline="true" aria-label="' + label + '" aria-placeholder="Begin writing" spellcheck="false">' +
         (notes[i].text[d] || '<p><br></p>') + '</div></div>' +
-      '<div class="save-note' + (failed?' issue':'') + '" role="status">' + (failed ? 'Storage unavailable. Copy your entry before closing.' : '') + '</div>';
+      '<div class="save-note' + (failed && !mac?' issue':'') + '" role="status">' + (failed && !mac ? 'Storage unavailable. Copy your entry before closing.' : '') + '</div>';
   };
   const setInitial = w => {
     if (!w) return;
@@ -473,7 +527,7 @@
     const text = unprint(w);
     if (text.trim()) { notes[i].raw[d] = text; notes[i].text[d] = blocks(text); }
     else { delete notes[i].raw[d]; delete notes[i].text[d]; }
-    if (!e.isComposing) remember(i,d);
+    composing = e.isComposing; if (!composing) remember(i,d);
   };
   inside.addEventListener('input', noteInput);
   inside.addEventListener('compositionend', noteInput);
@@ -486,7 +540,10 @@
     recall(i,d); if (here && !typing) fill();
   });
   // Leaving the page in the middle of a composed character still keeps it.
-  addEventListener('pagehide', () => { if (view?.d && notes[view.i].raw[view.d]) remember(view.i,view.d); });
+  addEventListener('pagehide', () => {
+    if (view?.d && composing) remember(view.i,view.d);
+    if (mac) notes.forEach((n,i) => Object.keys(n.dirty).forEach((d) => send(i,+d)));
+  });
   const refit = () => {
     if (view && !busy && wide === g.small) {
       if (!view.d) fill();
