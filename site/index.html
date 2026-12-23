@@ -112,5 +112,16 @@
 </div>
 <noscript>My Journal needs JavaScript to open its books.</noscript>
 <script src="app.js"></script>
+<!-- Vercel Web Analytics: counts visits on the hosted site only. It is given the page address, never anything written in the journal. -->
+<script>
+if (location.protocol === 'https:' && location.hostname !== 'localhost') {
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+  window.va('beforeSend', event => ({ ...event, url: event.url.split(/[?#]/)[0] }));
+  const count = document.createElement('script');
+  count.defer = true;
+  count.src = '/_vercel/insights/script.js';
+  document.head.append(count);
+}
+</script>
 </body>
 </html>
