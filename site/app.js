@@ -35,7 +35,7 @@
   const el = document.getElementById('journal'), $ = (q) => [...el.querySelectorAll(q)];
   const stage = $('[data-stage]')[0], shelf = $('[data-shelf]')[0], lines = $('[data-line]'), word = $('[data-journal]')[0], ess = $('[data-s]')[0], hint = $('[data-hint]')[0], links = $('[data-nav]');
   const words = $('[data-word]'), books = $('[data-book]'), shades = $('[data-shade]'), spots = $('[data-spot]'), slots = $('[data-slot]').map((s) => [...s.querySelectorAll('[data-pic]')]);
-  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const calm = matchMedia('(prefers-reduced-motion: reduce)'), poster = $('[data-guide]')[0];
   const clamp = (v) => Math.min(1, Math.max(0, v)), part = (p, a, b) => clamp((p - a) / (b - a)), ease = (t) => t * t * (3 - 2 * t), mix = (a, b, t) => a + (b - a) * t;
   // Landing order: position in the queue for each book. Shuffled on every visit.
   const order = [...Array(12).keys()].map((v) => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map((x) => x[1]);
@@ -199,7 +199,7 @@
     word.style.willChange = m > 0 && m < 1 ? 'transform' : 'auto';   // redrawn sharp once it stops
     ess.style.opacity = ease(part(p, .24, .35));
     marked = m; tab();
-    hint.style.opacity = 1 - part(p, 0, .06);
+    hint.style.opacity = 1 - part(p, 0, .06); if (poster.inert !== p > .1) poster.inert = p > .1;
     lines.forEach((l) => { l.style.opacity = part(p, .28, .36) * .7; });
     const at = books.map((b, i) => { const from = .3 + beat[order[i]] * .5; return part(p, from, from + .19); });
     // How hard book i is hitting the shelf right now, felt by a settled neighbour in the same row.
@@ -729,11 +729,58 @@
   let now = slots.map(() => Math.floor(Math.random() * 3));
   slots.forEach((s, i) => s.forEach((im, n) => { im.style.opacity = +(n === now[i]); }));
   const swap = (i) => {
+    if (i === 1 && veil.classList.contains('on')) return;   // the picture that became the card waits for it
     const old = slots[i][now[i]]; now[i] = (now[i] + 1 + Math.floor(Math.random() * 2)) % 3;
     const next = slots[i][now[i]]; old.style.zIndex = 0; next.style.zIndex = 1; next.style.opacity = 1;
     next.animate([{ opacity: 0, transform: 'scale(1.12)' }, { opacity: 1, transform: 'scale(1)' }], { duration: 700, easing: 'cubic-bezier(0.23, 1, 0.32, 1)' }).onfinish = () => { old.style.opacity = 0; };
   };
   setInterval(() => { if (calm.matches || shown > .2) return; slots.forEach((s, i) => setTimeout(swap, i * 180, i)); }, 3000);
+
+  // The guide. The picture showing in the headline lifts out and grows into a card; closing plays the same path backwards.
+  const veil = $('[data-veil]')[0], card = $('[data-card]')[0], crop = $('[data-crop]')[0], guide = $('[data-words]')[0], nav = $('.running-nav')[0], GUIDE = 'my-journal-guide-opened';
+  const lifting = 'cubic-bezier(0.32, 0.72, 0, 1)'; let fresh = true, moving = false, hopping = 0;
+  try { fresh = !localStorage.getItem(GUIDE); } catch {}
+  const known = () => { fresh = false; clearTimeout(hopping); poster.classList.remove('fresh'); poster.setAttribute('aria-label', 'How to use this journal'); };
+  if (fresh) poster.classList.add('fresh'); else known();
+  // Two hops, the second smaller, then a rest. The first click ends it for good.
+  const hop = () => {
+    if (!fresh) return; hopping = setTimeout(hop, 4200);
+    if (calm.matches || shown > .01 || document.hidden || poster.matches(':hover')) return;
+    poster.animate([
+      { translate: '0 0', scale: '1 1', rotate: '0deg', easing: 'ease-out' }, { translate: '0 0', scale: '1.04 .93', rotate: '0deg', offset: .12, easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { translate: '0 -24%', scale: '.98 1.03', rotate: '-2.5deg', offset: .32, easing: 'cubic-bezier(.6,0,.8,.3)' }, { translate: '0 0', scale: '1.05 .92', rotate: '0deg', offset: .5, easing: 'cubic-bezier(.2,.7,.4,1)' },
+      { translate: '0 -10%', scale: '1 1.01', rotate: '1.5deg', offset: .68, easing: 'cubic-bezier(.6,0,.8,.3)' }, { translate: '0 0', scale: '1.02 .97', rotate: '0deg', offset: .84, easing: 'ease-out' }, { translate: '0 0', scale: '1 1', rotate: '0deg' }], { duration: 1050 });
+  };
+  if (fresh) hopping = setTimeout(hop, 1600);
+  // Closed, the card lies exactly on the picture and shows nothing but the picture. The paper unrolls from under it on the way.
+  const WHOLE = { transform: 'translate(0px,0px) scale(1)', clipPath: 'inset(0 0 0px 0 round 10px)' };
+  const folded = () => {
+    const a = poster.getBoundingClientRect(), b = card.getBoundingClientRect(), k = a.width / b.width;
+    return { transform: 'translate(' + (a.x - b.x) + 'px,' + (a.y - b.y) + 'px) scale(' + k + ')', clipPath: 'inset(0 0 ' + (b.height - crop.offsetHeight) + 'px 0 round ' + parseFloat(getComputedStyle(poster).borderTopLeftRadius) / k + 'px)' };
+  };
+  const held_ = (on) => { nav.inert = title.inert = on; el.style.overflowY = on ? 'hidden' : ''; };
+  const openGuide = () => {
+    if (moving || veil.classList.contains('on')) return;
+    known(); try { localStorage.setItem(GUIDE, '1'); } catch {}
+    poster.getAnimations().forEach((a) => a.cancel());
+    $('[data-verb]')[0].textContent = g.small || !matchMedia('(any-hover: hover)').matches ? 'Tap' : 'Click';
+    const twin = slots[1][now[1]].cloneNode(); twin.removeAttribute('data-pic'); twin.alt = ''; twin.style.opacity = 1; crop.replaceChildren(twin);
+    veil.classList.add('on');
+    if (calm.matches) card.animate([{ opacity: 0 }, { opacity: 1 }], 200);
+    else { card.animate([folded(), WHOLE], { duration: 560, easing: lifting }); guide.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 180, easing: 'ease-out', fill: 'backwards' }); }
+    poster.classList.add('away'); held_(true); card.focus({ preventScroll: true });
+  };
+  const closeGuide = async () => {
+    if (moving || !veil.classList.contains('on')) return; moving = true; veil.classList.add('going');
+    const back_ = calm.matches ? card.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 160, fill: 'forwards' }) : card.animate([WHOLE, folded()], { duration: 380, easing: lifting, fill: 'forwards' });
+    if (!calm.matches) guide.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: 'forwards' });
+    await back_.finished; poster.classList.remove('away'); veil.classList.remove('on', 'going'); [card, guide].forEach((n) => n.getAnimations().forEach((a) => a.cancel()));
+    held_(false); moving = false; poster.focus({ preventScroll: true });
+  };
+  poster.addEventListener('click', openGuide);
+  veil.addEventListener('click', (e) => { if (!card.contains(e.target)) closeGuide(); });
+  veil.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.preventDefault(); closeGuide(); } });
+  $('[data-begin]')[0].addEventListener('click', async () => { await closeGuide(); el.focus({ preventScroll: true }); links[1].click(); });
 
   el.focus({ preventScroll: true });   // so the arrow keys and Space scroll straight away
 })();

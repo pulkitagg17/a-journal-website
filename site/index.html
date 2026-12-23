@@ -55,9 +55,14 @@
       <span class="thin" data-word>FOR</span>
       <i class="break wide"></i>
       <span class="slot land" data-word data-slot>
-        <img data-pic src="headline/222.jpg" alt="A dragon and an elephant, from a red cover" style="width:115.1%;left:-10.5%;top:-14.6%">
-        <img data-pic src="headline/224.jpg" alt="Birds in flight, from a pink cover" style="width:114.8%;left:-11.1%;top:-26.5%">
-        <img data-pic src="headline/220.jpg" alt="A lion under the moon, from a blue cover" style="width:109.7%;left:-7.9%;top:-27.4%">
+        <button type="button" class="poster" data-guide aria-haspopup="dialog" aria-label="Open me: how to use this journal">
+          <span class="print">
+            <img data-pic src="headline/222.jpg" alt="A dragon and an elephant, from a red cover" style="width:115.1%;left:-10.5%;top:-14.6%">
+            <img data-pic src="headline/224.jpg" alt="Birds in flight, from a pink cover" style="width:114.8%;left:-11.1%;top:-26.5%">
+            <img data-pic src="headline/220.jpg" alt="A lion under the moon, from a blue cover" style="width:109.7%;left:-7.9%;top:-27.4%">
+          </span>
+          <span class="tape" aria-hidden="true"><b>Open me</b></span>
+        </button>
       </span>
       <i class="break phone"></i>
       <span class="typed" data-word>EVERY</span>
@@ -73,6 +78,19 @@
       </span>
   </h1>
   <div class="hint" data-hint>Scroll for the books</div>
+
+  <!-- The guide. The taped picture in the headline grows into this card. -->
+  <div class="veil" data-veil>
+    <div class="lift"><div class="card" data-card tabindex="-1" role="dialog" aria-modal="true" aria-labelledby="guide">
+      <div class="crop" data-crop></div>
+      <div class="words" data-words>
+        <h2 id="guide">How to use this journal</h2>
+        <ol><li><span>I.</span>Scroll down to reach the shelf.</li><li><span>II.</span><div><span data-verb>Click</span> a book. Each one is a month.</div></li><li><span>III.</span>Choose a date and begin writing.</li></ol>
+        <p>Your words are saved as you write.</p>
+        <button type="button" data-begin>Begin</button>
+      </div>
+    </div></div>
+  </div>
 
   <!-- app.js stands the twelve books here. -->
   <div class="shelf" id="shelf" data-shelf></div>
